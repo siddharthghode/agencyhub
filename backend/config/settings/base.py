@@ -46,6 +46,7 @@ LOCAL_APPS = [
     "apps.infrastructure",
     "apps.support",
     "apps.backups",
+    "apps.wordpress",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -206,3 +207,17 @@ LOGGING = {
         "level": os.environ.get("DJANGO_LOG_LEVEL", "INFO"),
     },
 }
+
+# WordPress REST API Integration
+WORDPRESS_ENCRYPTION_KEY = os.environ.get("WORDPRESS_ENCRYPTION_KEY", "")
+WORDPRESS_REQUEST_TIMEOUT = int(os.environ.get("WORDPRESS_REQUEST_TIMEOUT", "10"))
+WORDPRESS_ALLOW_HTTP = os.environ.get("WORDPRESS_ALLOW_HTTP", "False").lower() in (
+    "true",
+    "1",
+    "yes",
+)
+WORDPRESS_ALLOW_LOCAL_URLS = os.environ.get("WORDPRESS_ALLOW_LOCAL_URLS", "False").lower() in (
+    "true",
+    "1",
+    "yes",
+)

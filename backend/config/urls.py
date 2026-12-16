@@ -21,6 +21,7 @@ api_v1_patterns = [
     path("services/", include(services_router.urls)),
     path("tickets/", include("apps.support.urls")),
     path("backups/", include("apps.backups.urls")),
+    path("wordpress/", include("apps.wordpress.urls")),
     path("dashboard/", DashboardView.as_view(), name="dashboard"),
 ]
 

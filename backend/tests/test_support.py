@@ -5,8 +5,8 @@ from django.urls import reverse
 
 from apps.accounts.models import UserRole
 from apps.support.models import TicketCategory, TicketPriority, TicketStatus
+from conftest import auth_client_for as _auth_client_for
 
-from .conftest import _auth_client_for
 from .factories import ClientFactory, ServerFactory, TicketFactory, UserFactory
 
 pytestmark = pytest.mark.django_db

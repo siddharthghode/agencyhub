@@ -80,6 +80,14 @@ npm run build
 
 ---
 
+## WordPress CMS Integration
+
+Website detail pages (`/websites/:id`) for WordPress websites include a live integration panel (`src/components/wordpress/WordPressIntegrationPanel.tsx`) backed by `/api/v1/wordpress/sites/`:
+- **Role-Aware Controls:** `ADMIN` and `MANAGER` can connect, verify, disconnect, and create/edit/publish posts; `DEVELOPER` has read-only access to connection status, posts, pages, and categories; `SUPPORT` has no access.
+- **Credential Hygiene:** Application Passwords are submitted once over the API to be encrypted on the Django server, cleared immediately from form state, and never stored in `localStorage`, `sessionStorage`, or React query caches.
+
+---
+
 ## Known Limitations
 
 1. **Metadata-Only Views:** Infrastructure (`/infrastructure`) and Backups (`/backups`) display tracked database metadata only—no live EC2 start/stop or S3 upload/restore actions are exposed yet.

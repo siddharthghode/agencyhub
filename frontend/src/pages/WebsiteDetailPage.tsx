@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/common/PageHeader'
 import { ErrorState, LoadingState } from '@/components/common/StateViews'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { FadeContent } from '@/components/reactbits/FadeContent'
+import { WordPressIntegrationPanel } from '@/components/wordpress/WordPressIntegrationPanel'
 import { formatDate, formatDateTime, getApiErrorMessage } from '@/utils/format'
 
 export function WebsiteDetailPage() {
@@ -146,6 +147,8 @@ export function WebsiteDetailPage() {
           </dl>
         </div>
       </div>
+
+      {site.cms_type === 'WORDPRESS' && <WordPressIntegrationPanel website={site} />}
     </FadeContent>
   )
 }

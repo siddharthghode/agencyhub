@@ -87,3 +87,27 @@ export const ticketCreateSchema = z.object({
 })
 
 export type TicketCreateFormValues = z.infer<typeof ticketCreateSchema>
+
+export const wordPressConnectSchema = z.object({
+  site_url: z
+    .string()
+    .trim()
+    .url('Enter a valid WordPress site URL (e.g. https://example.com).'),
+  username: z.string().trim().min(1, 'WordPress username is required.').max(150),
+  application_password: z
+    .string()
+    .trim()
+    .min(8, 'Enter the WordPress Application Password.'),
+})
+
+export type WordPressConnectFormValues = z.infer<typeof wordPressConnectSchema>
+
+export const wordPressPostSchema = z.object({
+  title: z.string().trim().min(1, 'Post title is required.').max(500),
+  content: z.string().optional().or(z.literal('')),
+  excerpt: z.string().optional().or(z.literal('')),
+  status: z.enum(['draft', 'publish', 'pending', 'private']),
+  categories: z.array(z.number()),
+})
+
+export type WordPressPostFormValues = z.infer<typeof wordPressPostSchema>

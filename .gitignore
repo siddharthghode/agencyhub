@@ -47,10 +47,40 @@ backups/
 
 # Secrets & Keys
 *.pem
+*.ppk
 *.key
+*.pub
 *.crt
 *.p12
+id_rsa*
+id_ed25519*
 secrets/
+
+# Terraform
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+*.tfvars
+*.tfvars.json
+!terraform.tfvars.example
+backend.hcl
+!backend.hcl.example
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Ansible
+*.retry
+.ansible/
+ansible.log
+group_vars/**/vault.yml
+host_vars/**/vault.yml
+*vault_pass*
 
 # IDE & OS
 .vscode/

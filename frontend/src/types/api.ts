@@ -213,3 +213,63 @@ export interface DashboardResponse {
     backups_by_status: ChartBucket[]
   }
 }
+
+export type WordPressConnectionStatus = 'PENDING' | 'CONNECTED' | 'ERROR' | 'DISCONNECTED'
+
+export interface WordPressSite {
+  id: string
+  website: string
+  website_domain: string
+  website_name: string
+  site_url: string
+  username: string
+  has_credentials: boolean
+  connection_status: WordPressConnectionStatus
+  site_title: string
+  site_description: string
+  wordpress_version: string
+  last_verified_at: string | null
+  last_error: string
+  created_at: string
+  updated_at: string
+}
+
+export type WordPressPostStatus = 'draft' | 'publish' | 'pending' | 'private'
+
+export interface WordPressPost {
+  id: number
+  title: string
+  slug: string
+  status: string
+  link: string
+  excerpt: string
+  content: string
+  categories: number[]
+  author: number | null
+  date: string | null
+  modified: string | null
+}
+
+export interface WordPressPage {
+  id: number
+  title: string
+  slug: string
+  status: string
+  link: string
+  modified: string | null
+}
+
+export interface WordPressCategory {
+  id: number
+  name: string
+  slug: string
+  count: number
+}
+
+export interface WordPressPostListResponse {
+  count: number
+  total_pages: number
+  page: number
+  per_page: number
+  results: WordPressPost[]
+}
