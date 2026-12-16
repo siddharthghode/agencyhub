@@ -1,0 +1,29 @@
+# ==============================================================================
+# AgencyHub — Production Compose Skeleton (Single EC2 Target, Phase 1)
+# ==============================================================================
+# NOTE: Phase 1 establishes repository structure and architecture only.
+# Service definitions and resource limits (mem_limit / cpus) will be added as
+# each component is implemented in subsequent phases.
+#
+# Resource Budget & Profile Strategy (Single EC2 Instance):
+#   - Core profile (always active): nginx, frontend (static assets served by
+#     nginx), backend (Django/Gunicorn), db (PostgreSQL)
+#   - Optional CMS profile (--profile cms): wordpress
+#   - Optional Monitoring profile (--profile monitoring): prometheus, grafana,
+#     node-exporter (cadvisor enabled only when instance RAM/CPU capacity permits)
+# ==============================================================================
+
+networks:
+  agencyhub_internal:
+    driver: bridge
+    internal: true
+  agencyhub_edge:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  static_volume:
+  media_volume:
+  wordpress_data:
+  prometheus_data:
+  grafana_data:

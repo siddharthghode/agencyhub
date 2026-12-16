@@ -1,0 +1,61 @@
+# Environment
+.env
+.env.*
+!.env.example
+*.local
+
+# Python / Django
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+env/
+ENV/
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+db.sqlite3
+staticfiles/
+mediafiles/
+
+# Node / React / Vite
+node_modules/
+dist/
+dist-ssr/
+.vite/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# WordPress
+wordpress/wp-content/uploads/
+wordpress/wp-content/upgrade/
+wordpress/wp-content/cache/
+wp-config.php
+
+# Docker & Local Data
+*.pid
+*.log
+postgres_data/
+prometheus_data/
+grafana_data/
+backups/
+
+# Secrets & Keys
+*.pem
+*.key
+*.crt
+*.p12
+secrets/
+
+# IDE & OS
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db

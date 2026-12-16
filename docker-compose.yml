@@ -1,0 +1,29 @@
+# ==============================================================================
+# AgencyHub — Local Development Compose Skeleton (Phase 1)
+# ==============================================================================
+# NOTE: Phase 1 establishes repository structure and architecture only.
+# Application Dockerfiles and service implementations will be added in later
+# phases after backend/frontend scaffolding is approved.
+#
+# Planned Services & Profiles:
+#   Core stack (default):
+#     - db        : PostgreSQL 16 (internal network only)
+#     - backend   : Django + DRF API (Gunicorn / dev server)
+#     - frontend  : React + Vite + Tailwind CSS
+#     - nginx     : Reverse proxy routing / -> frontend, /api -> backend
+#   Optional profiles (for memory/CPU-aware selective deployment):
+#     - wordpress : WordPress + MariaDB/PostgreSQL integration (--profile cms)
+#     - prometheus, grafana, node-exporter, cadvisor (--profile monitoring)
+# ==============================================================================
+
+networks:
+  agencyhub_internal:
+    driver: bridge
+  agencyhub_edge:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  wordpress_data:
+  prometheus_data:
+  grafana_data:
