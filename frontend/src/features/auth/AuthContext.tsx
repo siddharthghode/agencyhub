@@ -27,6 +27,9 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
+// Single-flight promise prevents React StrictMode double-mount from rotating the refresh token twice.
+let bootstrapPromise: Promise<User | null> | null = null
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
   const [user, setUser] = useState<User | null>(null)
@@ -58,10 +61,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (active) setIsInitializing(false)
         return
       }
+      if (!bootstrapPromise) {
+        bootstrapPromise = (async () => {
+          const refreshed = await authApi.refresh(existingRefresh)
+          tokenStorage.setTokens(refreshed.access, refreshed.refresh ?? existingRefresh)
+          return authApi.me()
+        })().finally(() => {
+          bootstrapPromise = null
+        })
+      }
+
       try {
-        const refreshed = await authApi.refresh(existingRefresh)
-        tokenStorage.setTokens(refreshed.access, refreshed.refresh ?? existingRefresh)
-        const currentUser = await authApi.me()
+        const currentUser = await bootstrapPromise
         if (active) setUser(currentUser)
       } catch {
         tokenStorage.clear()

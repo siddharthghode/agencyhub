@@ -6,7 +6,6 @@ import { backupsApi } from '@/api/backups'
 import { dashboardApi } from '@/api/dashboard'
 import { infrastructureApi } from '@/api/infrastructure'
 import { ticketsApi } from '@/api/tickets'
-import { websitesApi } from '@/api/websites'
 import { DashboardPage } from '@/pages/DashboardPage'
 import { tokenStorage } from '@/utils/tokenStorage'
 
@@ -49,38 +48,14 @@ describe('DashboardPage', () => {
           { label: 'CRITICAL', count: 2 },
           { label: 'HIGH', count: 4 },
         ],
+        websites_by_status: [
+          { label: 'ACTIVE', count: 24 },
+          { label: 'MAINTENANCE', count: 5 },
+        ],
         websites_by_cms: [{ label: 'WORDPRESS', count: 20 }],
         servers_by_status: [{ label: 'RUNNING', count: 4 }],
         backups_by_status: [{ label: 'COMPLETED', count: 38 }],
       },
-    })
-
-    vi.spyOn(websitesApi, 'list').mockResolvedValue({
-      count: 1,
-      next: null,
-      previous: null,
-      results: [
-        {
-          id: 'w1',
-          client: 'c1',
-          client_name: 'Northstar',
-          name: 'Northstar Main',
-          domain: 'northstar.test',
-          website_type: 'CORPORATE',
-          cms_type: 'WORDPRESS',
-          hosting_provider: 'AWS',
-          server_ip: '203.0.113.10',
-          deployment_status: 'ACTIVE',
-          ssl_enabled: true,
-          ssl_expiry_date: '2027-01-20',
-          ssl_days_remaining: 35,
-          domain_expiry_date: '2027-06-01',
-          domain_days_remaining: 167,
-          repository_url: '',
-          created_at: '2026-12-01T00:00:00Z',
-          updated_at: '2026-12-01T00:00:00Z',
-        },
-      ],
     })
 
     vi.spyOn(ticketsApi, 'list').mockResolvedValue({
@@ -178,7 +153,6 @@ describe('DashboardPage', () => {
 
   it('displays error state when dashboard request fails', async () => {
     vi.spyOn(dashboardApi, 'getMetrics').mockRejectedValue(new Error('Network offline'))
-    vi.spyOn(websitesApi, 'list').mockResolvedValue({ count: 0, next: null, previous: null, results: [] })
     vi.spyOn(ticketsApi, 'list').mockResolvedValue({ count: 0, next: null, previous: null, results: [] })
     vi.spyOn(backupsApi, 'list').mockResolvedValue({ count: 0, next: null, previous: null, results: [] })
     vi.spyOn(infrastructureApi, 'listServers').mockResolvedValue({ count: 0, next: null, previous: null, results: [] })

@@ -112,7 +112,15 @@ def test_dashboard_aggregation(support_client, admin_user):
     assert summary["successful_backups"] == 2
     assert summary["failed_backups"] == 1
     assert "tickets_by_status" in res.data["charts"]
+    assert "websites_by_status" in res.data["charts"]
     assert "websites_by_cms" in res.data["charts"]
+    website_status_map = {
+        row["label"]: row["count"] for row in res.data["charts"]["websites_by_status"]
+    }
+    assert website_status_map == {
+        DeploymentStatus.ACTIVE: 1,
+        DeploymentStatus.MAINTENANCE: 1,
+    }
 
 
 def test_health_and_openapi_docs(api_client):

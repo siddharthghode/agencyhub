@@ -140,6 +140,23 @@ describe('Client & Ticket Interactions', () => {
     const statusSpy = vi
       .spyOn(ticketsApi, 'updateStatus')
       .mockResolvedValue({ ...sampleTicket, status: 'RESOLVED' })
+    const assignSpy = vi
+      .spyOn(ticketsApi, 'assign')
+      .mockResolvedValue({ ...sampleTicket, assigned_to: '33333333-3333-3333-3333-333333333333' })
+    vi.spyOn(authApi, 'listStaff').mockResolvedValue({
+      count: 1,
+      next: null,
+      previous: null,
+      results: [
+        {
+          id: '33333333-3333-3333-3333-333333333333',
+          email: 'dev@agencyhub.local',
+          first_name: 'Sam',
+          last_name: 'Engineer',
+          role: 'DEVELOPER',
+        },
+      ],
+    })
 
     renderWithProviders(
       <Routes>
@@ -161,7 +178,7 @@ describe('Client & Ticket Interactions', () => {
       expect(createSpy).toHaveBeenCalledTimes(1)
     })
 
-    // Navigate to ticket detail and update status
+    // Navigate to ticket detail and update status + assign via Manager staff dropdown
     await user.click(screen.getByText('WordPress login timeout'))
     expect(await screen.findByText('Admin panel timing out under load.')).toBeInTheDocument()
 
@@ -170,6 +187,14 @@ describe('Client & Ticket Interactions', () => {
 
     await waitFor(() => {
       expect(statusSpy).toHaveBeenCalledWith('t1', 'RESOLVED', '')
+    })
+
+    const assignSelect = await screen.findByLabelText(/assign to/i)
+    await user.selectOptions(assignSelect, '33333333-3333-3333-3333-333333333333')
+    await user.click(screen.getByRole('button', { name: /^assign$/i }))
+
+    await waitFor(() => {
+      expect(assignSpy).toHaveBeenCalledWith('t1', '33333333-3333-3333-3333-333333333333', '')
     })
   })
 })

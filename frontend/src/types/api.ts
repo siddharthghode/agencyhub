@@ -207,6 +207,7 @@ export interface DashboardResponse {
   charts: {
     tickets_by_status: ChartBucket[]
     tickets_by_priority: ChartBucket[]
+    websites_by_status: ChartBucket[]
     websites_by_cms: ChartBucket[]
     servers_by_status: ChartBucket[]
     backups_by_status: ChartBucket[]

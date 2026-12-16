@@ -25,6 +25,13 @@ class IsAdminRole(BasePermission):
         return _has_role(request.user, {ROLE_ADMIN})
 
 
+class IsAdminOrManager(BasePermission):
+    """Allow access to active ADMIN or MANAGER users."""
+
+    def has_permission(self, request, view) -> bool:
+        return _has_role(request.user, {ROLE_ADMIN, ROLE_MANAGER})
+
+
 class RolePermission(BasePermission):
     """
     Declarative role permission driven by view attributes:

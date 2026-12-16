@@ -101,6 +101,7 @@ class DashboardView(APIView):
                     "charts": {
                         "tickets_by_status": [{"label": "OPEN", "count": 7}],
                         "tickets_by_priority": [{"label": "CRITICAL", "count": 1}],
+                        "websites_by_status": [{"label": "ACTIVE", "count": 25}],
                         "websites_by_cms": [{"label": "WORDPRESS", "count": 18}],
                         "servers_by_status": [{"label": "RUNNING", "count": 3}],
                         "backups_by_status": [{"label": "COMPLETED", "count": 42}],
@@ -149,6 +150,7 @@ class DashboardView(APIView):
             "charts": {
                 "tickets_by_status": _grouped_counts(Ticket.objects, "status"),
                 "tickets_by_priority": _grouped_counts(Ticket.objects, "priority"),
+                "websites_by_status": _grouped_counts(Website.objects, "deployment_status"),
                 "websites_by_cms": _grouped_counts(Website.objects, "cms_type"),
                 "servers_by_status": _grouped_counts(Server.objects, "status"),
                 "backups_by_status": _grouped_counts(Backup.objects, "status"),

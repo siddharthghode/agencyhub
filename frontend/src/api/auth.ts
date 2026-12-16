@@ -4,6 +4,7 @@ import type {
   PaginatedResponse,
   RefreshResponse,
   User,
+  UserSummary,
 } from '@/types/api'
 
 export interface LoginPayload {
@@ -53,6 +54,15 @@ export const authApi = {
     page_size?: number
   }): Promise<PaginatedResponse<User>> {
     const { data } = await apiClient.get<PaginatedResponse<User>>('/auth/users/', { params })
+    return data
+  },
+
+  async listStaff(params?: {
+    role?: string
+    search?: string
+    page_size?: number
+  }): Promise<PaginatedResponse<UserSummary>> {
+    const { data } = await apiClient.get<PaginatedResponse<UserSummary>>('/auth/staff/', { params })
     return data
   },
 }

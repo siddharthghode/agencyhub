@@ -171,3 +171,22 @@ def test_no_public_registration_endpoint(api_client):
     )
     assert res.status_code == 404
     assert UserFactory._meta.model.objects.filter(email="hacker@example.com").count() == 0
+
+
+def test_staff_list_accessible_to_admin_and_manager_only(
+    admin_client, manager_client, developer_client, support_client
+):
+    UserFactory(email="inactive@agencyhub.test", is_active=False)
+    staff_url = reverse("auth-staff")
+
+    assert developer_client.get(staff_url).status_code == 403
+    assert support_client.get(staff_url).status_code == 403
+
+    manager_res = manager_client.get(staff_url)
+    assert manager_res.status_code == 200
+    emails = {item["email"] for item in manager_res.data["results"]}
+    assert "inactive@agencyhub.test" not in emails
+    assert "password" not in manager_res.data["results"][0]
+
+    admin_res = admin_client.get(staff_url)
+    assert admin_res.status_code == 200

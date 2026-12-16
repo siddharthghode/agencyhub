@@ -20,7 +20,6 @@ export function TicketDetailPage() {
   const queryClient = useQueryClient()
 
   const isManagerOrAdmin = hasRole('ADMIN', 'MANAGER')
-  const isAdmin = hasRole('ADMIN')
 
   const ticketQuery = useQuery({
     queryKey: ['tickets', id],
@@ -34,11 +33,10 @@ export function TicketDetailPage() {
     enabled: Boolean(id),
   })
 
-  // Only ADMIN has backend access to /api/v1/auth/users/ in Phase 2.
   const usersQuery = useQuery({
-    queryKey: ['auth', 'users', 'active'],
-    queryFn: () => authApi.listUsers({ is_active: true, page_size: 100 }),
-    enabled: isAdmin,
+    queryKey: ['auth', 'staff', 'active'],
+    queryFn: () => authApi.listStaff({ page_size: 100 }),
+    enabled: isManagerOrAdmin,
   })
 
   const [nextStatus, setNextStatus] = useState<TicketStatus>('OPEN')
@@ -317,58 +315,29 @@ export function TicketDetailPage() {
                     >
                       Assign To
                     </label>
-                    {isAdmin ? (
-                      <div className="flex gap-2">
-                        <select
-                          id="ticket_assign_select"
-                          value={assigneeId}
-                          onChange={(e) => setAssigneeId(e.target.value)}
-                          className="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                        >
-                          <option value="">Unassigned</option>
-                          {staffUsers.map((staff) => (
-                            <option key={staff.id} value={staff.id}>
-                              {staff.first_name} {staff.last_name} ({staff.role})
-                            </option>
-                          ))}
-                        </select>
-                        <button
-                          type="button"
-                          disabled={assignMutation.isPending}
-                          onClick={() => assignMutation.mutate()}
-                          className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-60"
-                        >
-                          Assign
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="space-y-2">
-                        <div className="flex gap-2">
-                          <input
-                            id="ticket_assign_select"
-                            value={assigneeId}
-                            onChange={(e) => setAssigneeId(e.target.value)}
-                            placeholder="Staff user UUID (or blank)"
-                            className="flex-1 rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono text-xs"
-                          />
-                          <button
-                            type="button"
-                            disabled={assignMutation.isPending}
-                            onClick={() => assignMutation.mutate()}
-                            className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-60"
-                          >
-                            Assign
-                          </button>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => user && setAssigneeId(user.id)}
-                          className="text-[11px] font-medium text-indigo-600 hover:underline"
-                        >
-                          Fill my user ID
-                        </button>
-                      </div>
-                    )}
+                    <div className="flex gap-2">
+                      <select
+                        id="ticket_assign_select"
+                        value={assigneeId}
+                        onChange={(e) => setAssigneeId(e.target.value)}
+                        className="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                      >
+                        <option value="">Unassigned</option>
+                        {staffUsers.map((staff) => (
+                          <option key={staff.id} value={staff.id}>
+                            {staff.first_name} {staff.last_name} ({staff.role})
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        disabled={assignMutation.isPending}
+                        onClick={() => assignMutation.mutate()}
+                        className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-60"
+                      >
+                        Assign
+                      </button>
+                    </div>
                   </div>
                 </>
               )}

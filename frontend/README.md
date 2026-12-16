@@ -80,8 +80,7 @@ npm run build
 
 ---
 
-## Known Backend Dependencies & Limitations
+## Known Limitations
 
-1. **Dashboard Website Status Breakdown:** `/api/v1/dashboard/` currently returns `websites_by_cms` in `charts` rather than `websites_by_status`. The Dashboard page computes the Website Status Distribution chart from `GET /api/v1/websites/?page_size=100`; adding `websites_by_status` directly to `DashboardView` in Django would remove that extra call for large datasets (>100 sites).
-2. **Manager Staff Assignee Picker:** `GET /api/v1/auth/users/` is restricted to `ADMIN` on the backend (`IsAdminRole`). When logged in as `ADMIN`, the ticket assignment dropdown loads active staff; when logged in as `MANAGER`, the UI falls back to entering a staff user UUID (or filling their own user ID). Adding a read-only `/api/v1/auth/staff/` summary endpoint for `MANAGER` users is recommended in a future backend update.
-3. **Metadata-Only Views:** Infrastructure (`/infrastructure`) and Backups (`/backups`) display tracked database metadata only—no live EC2 start/stop or S3 upload/restore actions are exposed yet.
+1. **Metadata-Only Views:** Infrastructure (`/infrastructure`) and Backups (`/backups`) display tracked database metadata only—no live EC2 start/stop or S3 upload/restore actions are exposed yet.
+2. **JWT Storage Tradeoff:** Refresh tokens reside in `sessionStorage` until the backend transitions to `HttpOnly` cookie refresh endpoints.

@@ -26,6 +26,7 @@ vi.mock('@/api/dashboard', () => ({
       charts: {
         tickets_by_status: [],
         tickets_by_priority: [],
+        websites_by_status: [],
         websites_by_cms: [],
         servers_by_status: [],
         backups_by_status: [],

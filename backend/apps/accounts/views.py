@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
-from common.permissions import IsAdminRole
+from common.permissions import IsAdminOrManager, IsAdminRole
 
 from .models import User
 from .serializers import (
@@ -16,6 +16,7 @@ from .serializers import (
     LogoutSerializer,
     UserAdminSerializer,
     UserProfileSerializer,
+    UserSummarySerializer,
 )
 
 
@@ -121,3 +122,21 @@ class UserManagementViewSet(viewsets.ModelViewSet):
         user.is_active = False
         user.save(update_fields=["is_active", "updated_at"])
         return Response(self.get_serializer(user).data, status=status.HTTP_200_OK)
+
+
+@extend_schema(
+    tags=["User Management"],
+    summary="List active staff users for ticket assignment",
+    description=(
+        "Restricted read-only list of active staff members accessible to ADMIN and MANAGER roles."
+    ),
+)
+class StaffListView(generics.ListAPIView):
+    """Restricted read-only active staff directory for ADMIN and MANAGER."""
+
+    queryset = User.objects.filter(is_active=True).order_by("first_name", "last_name", "email")
+    serializer_class = UserSummarySerializer
+    permission_classes = (IsAdminOrManager,)
+    filterset_fields = ("role",)
+    search_fields = ("email", "first_name", "last_name")
+    ordering_fields = ("first_name", "last_name", "email", "role")

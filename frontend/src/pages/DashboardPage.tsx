@@ -1,4 +1,3 @@
-import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   AlertOctagon,
@@ -26,7 +25,6 @@ import { backupsApi } from '@/api/backups'
 import { dashboardApi } from '@/api/dashboard'
 import { infrastructureApi } from '@/api/infrastructure'
 import { ticketsApi } from '@/api/tickets'
-import { websitesApi } from '@/api/websites'
 import { PageHeader } from '@/components/common/PageHeader'
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/StateViews'
 import { StatusBadge } from '@/components/common/StatusBadge'
@@ -55,11 +53,6 @@ export function DashboardPage() {
     queryFn: () => dashboardApi.getMetrics(),
   })
 
-  const websitesQuery = useQuery({
-    queryKey: ['websites', 'dashboard-status'],
-    queryFn: () => websitesApi.list({ page_size: 100 }),
-  })
-
   const ticketsQuery = useQuery({
     queryKey: ['tickets', 'dashboard-recent'],
     queryFn: () => ticketsApi.list({ page_size: 5, ordering: '-created_at' }),
@@ -74,15 +67,6 @@ export function DashboardPage() {
     queryKey: ['servers', 'dashboard-overview'],
     queryFn: () => infrastructureApi.listServers({ page_size: 5 }),
   })
-
-  const websiteStatusData = useMemo(() => {
-    const items = websitesQuery.data?.results ?? []
-    const counts = new Map<string, number>()
-    for (const site of items) {
-      counts.set(site.deployment_status, (counts.get(site.deployment_status) ?? 0) + 1)
-    }
-    return Array.from(counts.entries()).map(([label, count]) => ({ label, count }))
-  }, [websitesQuery.data])
 
   if (dashboardQuery.isLoading) {
     return <LoadingState label="Loading platform overview..." />
@@ -179,9 +163,7 @@ export function DashboardPage() {
               View websites
             </Link>
           </div>
-          {websitesQuery.isLoading ? (
-            <LoadingState label="Loading website breakdown..." />
-          ) : websiteStatusData.length === 0 ? (
+          {charts.websites_by_status.length === 0 ? (
             <EmptyState
               title="No websites yet"
               description="Add client websites to track deployment statuses."
@@ -189,13 +171,16 @@ export function DashboardPage() {
           ) : (
             <div className="h-60 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={websiteStatusData} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
+                <BarChart
+                  data={charts.websites_by_status}
+                  margin={{ top: 8, right: 12, left: -16, bottom: 0 }}
+                >
                   <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                   <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748b' }} />
                   <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748b' }} />
                   <Tooltip />
                   <Bar dataKey="count" radius={[6, 6, 0, 0]}>
-                    {websiteStatusData.map((entry) => (
+                    {charts.websites_by_status.map((entry) => (
                       <Cell
                         key={entry.label}
                         fill={WEBSITE_STATUS_COLORS[entry.label] ?? '#475569'}
