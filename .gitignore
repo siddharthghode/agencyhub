@@ -78,8 +78,9 @@ override.tf.json
 *.retry
 .ansible/
 ansible.log
-group_vars/**/vault.yml
-host_vars/**/vault.yml
+**/group_vars/**/vault.yml
+**/host_vars/**/vault.yml
+**/vault.yml
 *vault_pass*
 
 # IDE & OS
