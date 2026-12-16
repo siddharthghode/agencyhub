@@ -1,0 +1,80 @@
+---
+- name: Verify deployed AgencyHub containers, HTTP endpoints, and IAM S3 access
+  hosts: agencyhub_servers
+  become: true
+  tasks:
+    - name: Verify Docker version
+      ansible.builtin.command: docker --version
+      changed_when: false
+      register: verify_docker_ver
+
+    - name: Verify Docker Compose plugin version
+      ansible.builtin.command: docker compose version
+      changed_when: false
+      register: verify_compose_ver
+
+    - name: Verify Docker Compose services are running
+      ansible.builtin.command: "docker compose -f {{ compose_file }} ps"
+      args:
+        chdir: "{{ app_dir }}"
+      become: true
+      become_user: "{{ deploy_user }}"
+      changed_when: false
+      register: verify_compose_ps
+
+    - name: Verify PostgreSQL readiness inside db container
+      ansible.builtin.command: >-
+        docker compose -f {{ compose_file }} exec -T db
+        pg_isready -U agencyhub_user -d agencyhub
+      args:
+        chdir: "{{ app_dir }}"
+      become: true
+      become_user: "{{ deploy_user }}"
+      changed_when: false
+
+    - name: Verify frontend HTTP 200 through Nginx
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ nginx_http_port }}/"
+        status_code: 200
+        return_content: true
+      register: verify_frontend
+
+    - name: Assert AgencyHub HTML title in frontend response
+      ansible.builtin.assert:
+        that:
+          - "'<title>AgencyHub' in verify_frontend.content"
+
+    - name: Verify Django API health endpoint through Nginx
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ nginx_http_port }}/api/v1/health/"
+        status_code: 200
+        return_content: true
+      register: verify_api_health
+
+    - name: Assert PostgreSQL connected in API health payload
+      ansible.builtin.assert:
+        that:
+          - verify_api_health.json.status == 'healthy'
+          - verify_api_health.json.database == 'connected'
+
+    - name: Verify EC2 IAM instance profile identity via AWS STS
+      ansible.builtin.command: aws sts get-caller-identity --output json
+      changed_when: false
+      no_log: true
+      register: verify_sts
+
+    - name: Verify S3 backup bucket access via EC2 IAM role
+      ansible.builtin.command: >-
+        aws s3api list-objects-v2
+        --bucket {{ s3_backup_bucket }}
+        --prefix backups/
+        --max-keys 1
+      changed_when: false
+
+    - name: Display non-sensitive verification summary
+      ansible.builtin.debug:
+        msg:
+          - "{{ verify_docker_ver.stdout }}"
+          - "{{ verify_compose_ver.stdout }}"
+          - "API Health: {{ verify_api_health.json }}"
+          - "Frontend HTTP: {{ verify_frontend.status }}"

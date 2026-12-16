@@ -1,0 +1,28 @@
+---
+- name: Configure server_name in Nginx reverse proxy when custom domain is set
+  ansible.builtin.lineinfile:
+    path: "{{ app_dir }}/nginx/conf.d/default.conf"
+    regexp: '^\s*server_name\s+'
+    line: "    server_name {{ app_domain }};"
+  become: true
+  become_user: "{{ deploy_user }}"
+  when: app_domain | length > 0
+  notify: Restart agencyhub nginx
+
+- name: Ensure Nginx container is running and healthy
+  ansible.builtin.command: "docker compose -f {{ compose_file }} ps --status running nginx"
+  args:
+    chdir: "{{ app_dir }}"
+  become: true
+  become_user: "{{ deploy_user }}"
+  changed_when: false
+
+- name: Verify Nginx health endpoint on host loopback
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ nginx_http_port }}/nginx-health"
+    status_code: 200
+    return_content: true
+  register: nginx_health_check
+  retries: 6
+  delay: 5
+  until: nginx_health_check.status == 200

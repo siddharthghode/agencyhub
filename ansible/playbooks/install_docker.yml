@@ -1,0 +1,6 @@
+---
+- name: Install Docker Engine, CLI, containerd, and Docker Compose plugin
+  hosts: agencyhub_servers
+  become: true
+  roles:
+    - docker

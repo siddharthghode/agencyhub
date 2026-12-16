@@ -1,0 +1,7 @@
+---
+- name: Recreate agencyhub services
+  ansible.builtin.command: "docker compose -f {{ compose_file }} up -d --force-recreate backend frontend nginx"
+  args:
+    chdir: "{{ app_dir }}"
+  become: true
+  become_user: "{{ deploy_user }}"

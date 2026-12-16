@@ -1,0 +1,8 @@
+---
+# Copy to inventory/dev/group_vars/vault.yml and encrypt with:
+#   ansible-vault encrypt inventory/dev/group_vars/vault.yml
+# NEVER commit plaintext vault.yml to Git.
+
+vault_django_secret_key: "REPLACE_WITH_STRONG_DJANGO_SECRET_KEY"
+vault_postgres_password: "REPLACE_WITH_STRONG_POSTGRES_PASSWORD"
+vault_wordpress_encryption_key: "REPLACE_WITH_FERNET_BASE64_KEY"

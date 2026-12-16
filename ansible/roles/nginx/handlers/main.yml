@@ -1,0 +1,7 @@
+---
+- name: Restart agencyhub nginx
+  ansible.builtin.command: "docker compose -f {{ compose_file }} restart nginx"
+  args:
+    chdir: "{{ app_dir }}"
+  become: true
+  become_user: "{{ deploy_user }}"

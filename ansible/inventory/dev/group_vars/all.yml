@@ -1,0 +1,50 @@
+---
+# Non-sensitive configuration for AgencyHub dev EC2 host
+project_name: AgencyHub
+app_environment: production
+tz: UTC
+
+# Application repository & deployment target
+app_repo_url: "https://github.com/siddharthghode/agencyhub.git"
+app_repo_version: "main"
+app_dir: "/opt/agencyhub"
+deploy_user: "agencyhub"
+compose_file: "docker-compose.prod.yml"
+
+# Docker group membership grants root-equivalent privileges on the host.
+# Explicitly enable only for the dedicated deployment user when required.
+docker_add_deploy_user: true
+
+# AWS / S3 metadata (authentication via EC2 IAM Instance Role — no static keys)
+aws_region: "ap-south-1"
+s3_backup_bucket: "agencyhub-prod-backups-493980122088"
+
+# Web / Nginx / Django production settings
+# Leave app_domain empty until a custom domain + TLS certificate are configured.
+app_domain: ""
+nginx_http_port: 80
+django_debug: false
+django_tls_enabled: false
+django_secure_ssl_redirect: false
+gunicorn_workers: 2
+gunicorn_threads: 2
+
+# Allowed hosts & CORS origins (automatically include EC2 public IP)
+django_allowed_hosts: >-
+  {{
+    ([ansible_host, 'localhost', '127.0.0.1', 'backend']
+    + ([app_domain] if app_domain | length > 0 else []))
+    | unique | join(',')
+  }}
+
+cors_allowed_origins: >-
+  {{
+    (['http://' + ansible_host, 'http://localhost', 'http://127.0.0.1']
+    + (['http://' + app_domain, 'https://' + app_domain] if app_domain | length > 0 else []))
+    | unique | join(',')
+  }}
+
+# Optional WordPress integration flags
+wordpress_request_timeout: 10
+wordpress_allow_http: false
+wordpress_allow_local_urls: false

@@ -1,0 +1,35 @@
+---
+- name: Allow SSH through UFW before enabling firewall
+  community.general.ufw:
+    rule: allow
+    port: "22"
+    proto: tcp
+    comment: "Allow SSH administration"
+
+- name: Allow HTTP and HTTPS through UFW
+  community.general.ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+    comment: "Allow web traffic"
+  loop:
+    - "80"
+    - "443"
+
+- name: Set UFW default outgoing policy to allow
+  community.general.ufw:
+    default: allow
+    direction: outgoing
+
+- name: Set UFW default incoming policy to deny and enable firewall
+  community.general.ufw:
+    default: deny
+    direction: incoming
+    state: enabled
+
+- name: Ensure deployment user exists with secure permissions
+  ansible.builtin.user:
+    name: "{{ deploy_user }}"
+    shell: /bin/bash
+    create_home: true
+    state: present

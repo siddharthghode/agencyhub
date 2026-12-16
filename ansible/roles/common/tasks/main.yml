@@ -1,0 +1,95 @@
+---
+- name: Update apt cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Upgrade installed packages safely
+  ansible.builtin.apt:
+    upgrade: safe
+
+- name: Install required system packages and developer utilities
+  ansible.builtin.apt:
+    name:
+      - git
+      - vim
+      - curl
+      - wget
+      - htop
+      - jq
+      - tree
+      - unzip
+      - ca-certificates
+      - gnupg
+      - python3
+      - python3-pip
+      - python3-venv
+      - ufw
+    state: present
+
+- name: Configure system timezone to UTC
+  community.general.timezone:
+    name: "{{ tz | default('UTC') }}"
+  notify: Restart systemd-timesyncd
+
+- name: Ensure essential system services are enabled and running
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - ssh
+    - systemd-timesyncd
+
+- name: Check if AWS CLI v2 is installed
+  ansible.builtin.stat:
+    path: /usr/local/bin/aws
+  register: awscli_bin
+
+- name: Download and install AWS CLI v2
+  when: not awscli_bin.stat.exists
+  block:
+    - name: Download official AWS CLI v2 archive
+      ansible.builtin.get_url:
+        url: "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip"
+        dest: /tmp/awscliv2.zip
+        mode: "0644"
+
+    - name: Extract AWS CLI v2 archive
+      ansible.builtin.unarchive:
+        src: /tmp/awscliv2.zip
+        dest: /tmp
+        remote_src: true
+
+    - name: Run AWS CLI v2 installer
+      ansible.builtin.command: /tmp/aws/install
+      args:
+        creates: /usr/local/bin/aws
+
+    - name: Clean up AWS CLI installer files
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /tmp/awscliv2.zip
+        - /tmp/aws
+
+- name: Verify AWS CLI version
+  ansible.builtin.command: aws --version
+  changed_when: false
+  register: aws_version_out
+
+- name: Verify EC2 IAM instance profile via STS caller identity
+  ansible.builtin.command: aws sts get-caller-identity --output json
+  changed_when: false
+  no_log: true
+  register: aws_sts_out
+
+- name: Verify S3 backup bucket prefix access via IAM role
+  ansible.builtin.command: >-
+    aws s3api list-objects-v2
+    --bucket {{ s3_backup_bucket }}
+    --prefix backups/
+    --max-keys 1
+  changed_when: false
+  register: aws_s3_check

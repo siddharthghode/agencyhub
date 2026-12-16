@@ -79,6 +79,7 @@ Architecture diagrams, AWS inventory, cost estimates, and deployment guides live
 - [docs/aws-inventory.md](./docs/aws-inventory.md) — Existing AWS account resource inventory (`ap-south-1`)
 - [docs/cost-estimation.md](./docs/cost-estimation.md) — AWS monthly cost scenarios (`ap-south-1`)
 - [docs/terraform-deployment-guide.md](./docs/terraform-deployment-guide.md) — Terraform bootstrap, state, plan/apply, SSH & teardown guide
+- [ansible/README.md](./ansible/README.md) — Ansible controller setup, Vault secrets, playbook execution & verification guide
 
 ---
 

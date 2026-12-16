@@ -48,15 +48,10 @@ data "aws_iam_policy_document" "s3_backup_access" {
   }
 }
 
-resource "aws_iam_policy" "s3_backup_access" {
-  name        = "${var.name_prefix}-s3-backup-policy"
-  description = "Scoped S3 backup prefix permissions for AgencyHub EC2."
-  policy      = data.aws_iam_policy_document.s3_backup_access.json
-}
-
-resource "aws_iam_role_policy_attachment" "s3_backup_access" {
-  role       = aws_iam_role.ec2.name
-  policy_arn = aws_iam_policy.s3_backup_access.arn
+resource "aws_iam_role_policy" "s3_backup_access" {
+  name   = "${var.name_prefix}-s3-backup-policy"
+  role   = aws_iam_role.ec2.id
+  policy = data.aws_iam_policy_document.s3_backup_access.json
 }
 
 resource "aws_iam_instance_profile" "ec2" {

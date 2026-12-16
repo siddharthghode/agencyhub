@@ -1,0 +1,102 @@
+---
+- name: Assert required production secrets are supplied via Ansible Vault
+  ansible.builtin.assert:
+    that:
+      - vault_django_secret_key is defined
+      - vault_django_secret_key | length >= 24
+      - "'REPLACE_WITH' not in vault_django_secret_key"
+      - vault_postgres_password is defined
+      - vault_postgres_password | length >= 12
+      - "'REPLACE_WITH' not in vault_postgres_password"
+      - vault_wordpress_encryption_key is defined
+      - vault_wordpress_encryption_key | length >= 32
+      - "'REPLACE_WITH' not in vault_wordpress_encryption_key"
+    fail_msg: >-
+      Required production secrets (vault_django_secret_key, vault_postgres_password,
+      vault_wordpress_encryption_key) must be provided in encrypted group_vars/vault.yml.
+  no_log: true
+
+- name: Ensure application deployment directory exists
+  ansible.builtin.file:
+    path: "{{ app_dir }}"
+    state: directory
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0750"
+
+- name: Configure git safe.directory for deployment user
+  ansible.builtin.command: "git config --global --add safe.directory {{ app_dir }}"
+  become: true
+  become_user: "{{ deploy_user }}"
+  changed_when: false
+
+- name: Clone or update AgencyHub repository
+  ansible.builtin.git:
+    repo: "{{ app_repo_url }}"
+    dest: "{{ app_dir }}"
+    version: "{{ app_repo_version }}"
+    update: true
+    force: false
+  become: true
+  become_user: "{{ deploy_user }}"
+  register: git_deploy_result
+
+- name: Render production .env file with restrictive permissions
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ app_dir }}/.env"
+    owner: "{{ deploy_user }}"
+    group: "{{ deploy_user }}"
+    mode: "0600"
+  no_log: true
+  register: env_file_result
+  notify: Recreate agencyhub services
+
+- name: Validate production Docker Compose configuration
+  ansible.builtin.command: "docker compose -f {{ compose_file }} config --quiet"
+  args:
+    chdir: "{{ app_dir }}"
+  become: true
+  become_user: "{{ deploy_user }}"
+  changed_when: false
+
+- name: Build and start AgencyHub containers without removing persistent volumes
+  ansible.builtin.command: "docker compose -f {{ compose_file }} up -d --build"
+  args:
+    chdir: "{{ app_dir }}"
+  become: true
+  become_user: "{{ deploy_user }}"
+  register: compose_up_result
+  changed_when: "'Started' in compose_up_result.stderr or 'Created' in compose_up_result.stderr or 'Recreated' in compose_up_result.stderr"
+
+- name: Wait for PostgreSQL container to report healthy
+  ansible.builtin.command: >-
+    docker compose -f {{ compose_file }} exec -T db
+    pg_isready -U agencyhub_user -d agencyhub
+  args:
+    chdir: "{{ app_dir }}"
+  become: true
+  become_user: "{{ deploy_user }}"
+  register: pg_ready_result
+  retries: 15
+  delay: 4
+  until: pg_ready_result.rc == 0
+  changed_when: false
+
+- name: Run Django database migrations
+  ansible.builtin.command: "docker compose -f {{ compose_file }} exec -T backend python manage.py migrate --noinput"
+  args:
+    chdir: "{{ app_dir }}"
+  become: true
+  become_user: "{{ deploy_user }}"
+  register: migrate_result
+  changed_when: "'Applying ' in migrate_result.stdout"
+
+- name: Collect Django static files
+  ansible.builtin.command: "docker compose -f {{ compose_file }} exec -T backend python manage.py collectstatic --noinput"
+  args:
+    chdir: "{{ app_dir }}"
+  become: true
+  become_user: "{{ deploy_user }}"
+  register: collectstatic_result
+  changed_when: "'0 static files copied' not in collectstatic_result.stdout"

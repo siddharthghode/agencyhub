@@ -1,0 +1,7 @@
+---
+- name: Configure Ubuntu EC2 base OS, utilities, AWS CLI, and UFW security
+  hosts: agencyhub_servers
+  become: true
+  roles:
+    - security
+    - common
