@@ -84,7 +84,7 @@ Running `ansible-playbook playbooks/site.yml --ask-vault-pass` a second time pre
 ### Create Initial Django Superuser (First Deploy)
 ```bash
 ssh -i ~/Downloads/filevault/projects.pem ubuntu@15.206.68.162
-sudo -iu agencyhub bash -c "cd /opt/agencyhub && docker compose -f docker-compose.prod.yml exec backend python manage.py createsuperuser"
+sudo -iu ubuntu bash -c "cd /home/ubuntu/agencyhub && docker compose -f docker-compose.prod.yml exec backend python manage.py createsuperuser"
 ```
 
 ### Update Application After New Git Push
@@ -97,4 +97,4 @@ ansible-playbook playbooks/verify_deployment.yml
 ### Troubleshooting
 - **SSH Connection Timed Out:** Check your ISP public IP (`curl -s https://checkip.amazonaws.com`) and update `admin_ssh_cidr` in Terraform if it rotated.
 - **Vault Error:** Ensure `inventory/dev/group_vars/vault.yml` exists, is encrypted with `ansible-vault`, and contains non-placeholder values for `vault_django_secret_key`, `vault_postgres_password`, and `vault_wordpress_encryption_key`.
-- **Container Health Inspection:** On EC2 run `sudo -iu agencyhub bash -c "cd /opt/agencyhub && docker compose -f docker-compose.prod.yml logs --tail=100"`.
+- **Container Health Inspection:** On EC2 run `cd ~/agencyhub && docker compose -f docker-compose.prod.yml logs --tail=100`.

@@ -259,7 +259,7 @@ EOF
                             -o StrictHostKeyChecking=accept-new \
                             -o ConnectTimeout=20 \
                             "${EC2_SSH_USER}@${EC2_HOST}" \
-                            "cd /opt/agencyhub && git fetch --prune origin && git checkout --detach '${GIT_COMMIT}' && bash scripts/deploy.sh '${GIT_COMMIT}'"
+                            "cd /home/ubuntu/agencyhub && git fetch --prune origin && git checkout --detach '${GIT_COMMIT}' && bash scripts/deploy.sh '${GIT_COMMIT}'"
                     '''
                 }
             }

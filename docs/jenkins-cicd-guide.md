@@ -18,7 +18,7 @@ flowchart LR
     FeTest --> FeBuild["8. Frontend Prod Build (tsc -b && vite build)"]
     FeBuild --> ImgBuild["9. Docker Image Build (tag: short Git SHA)"]
     ImgBuild --> Gate{"10. Deployment Approval Gate"}
-    Gate -->|"Approved"| Deploy["11. Deploy to EC2 (SSH as agencyhub)"]
+    Gate -->|"Approved"| Deploy["11. Deploy to EC2 (SSH as ubuntu)"]
     Deploy --> Health["12. Post-Deploy Health Check"]
 ```
 
@@ -58,7 +58,7 @@ Never store SSH keys, passwords, or webhook secrets in Git. Configure dedicated 
 
 | Credential ID | Kind | Value / Purpose |
 | --- | --- | --- |
-| `agencyhub-ec2-ssh` | **SSH Username with private key** | Username: `agencyhub` (non-root user in `docker` group; no `sudo`). Private key: dedicated `ed25519` deploy key generated for Jenkins only (public key installed in `/home/agencyhub/.ssh/authorized_keys` on EC2). |
+| `agencyhub-ec2-ssh` | **SSH Username with private key** | Username: `ubuntu` (member of `docker` group, owns `/home/ubuntu/agencyhub`). Private key: dedicated `ed25519` deploy key generated for Jenkins only (public key installed in `/home/ubuntu/.ssh/authorized_keys` on EC2). |
 | `agencyhub-ec2-host` | **Secret text** | EC2 public IPv4 (`15.206.68.162`). |
 | `agencyhub-ghcr-creds` *(optional)* | **Username with password** | Only required if enabling `PUSH_TO_GHCR=true`; GitHub username + PAT scoped to `write:packages`. |
 
@@ -67,14 +67,14 @@ Never store SSH keys, passwords, or webhook secrets in Git. Configure dedicated 
 # On local controller (outside the repo, e.g. ~/.ssh/)
 ssh-keygen -t ed25519 -C "jenkins-agencyhub-deploy" -f ~/.ssh/agencyhub_jenkins_ed25519 -N ""
 
-# Install ONLY the public key onto EC2 for the non-root 'agencyhub' user
+# Install ONLY the public key onto EC2 for the 'ubuntu' deploy user
 PUB_KEY=$(cat ~/.ssh/agencyhub_jenkins_ed25519.pub)
 ssh -i ~/Downloads/filevault/projects.pem ubuntu@15.206.68.162 "
-  sudo mkdir -p /home/agencyhub/.ssh &&
-  echo '${PUB_KEY}' | sudo tee -a /home/agencyhub/.ssh/authorized_keys >/dev/null &&
-  sudo chown -R agencyhub:agencyhub /home/agencyhub/.ssh &&
-  sudo chmod 700 /home/agencyhub/.ssh &&
-  sudo chmod 600 /home/agencyhub/.ssh/authorized_keys
+  sudo usermod -aG docker ubuntu &&
+  mkdir -p /home/ubuntu/.ssh &&
+  echo '${PUB_KEY}' >> /home/ubuntu/.ssh/authorized_keys &&
+  chmod 700 /home/ubuntu/.ssh &&
+  chmod 600 /home/ubuntu/.ssh/authorized_keys
 "
 ```
 Upload the contents of `~/.ssh/agencyhub_jenkins_ed25519` into Jenkins credential `agencyhub-ec2-ssh`.
@@ -83,19 +83,19 @@ Upload the contents of `~/.ssh/agencyhub_jenkins_ed25519` into Jenkins credentia
 
 ## 4. Deployment Workflow (`scripts/deploy.sh`)
 
-When Stage 10 (`Deployment Approval`) is approved by an authorized submitter (`DEPLOY_APPROVERS`), Stage 11 connects over SSH as `agencyhub@${EC2_HOST}` and runs `scripts/deploy.sh "${GIT_COMMIT}"`:
+When Stage 10 (`Deployment Approval`) is approved by an authorized submitter (`DEPLOY_APPROVERS`), Stage 11 connects over SSH as `ubuntu@${EC2_HOST}` and runs `scripts/deploy.sh "${GIT_COMMIT}"`:
 
-1. Navigates to `/opt/agencyhub` and verifies `.env` exists (never modified or printed).
+1. Navigates to `/home/ubuntu/agencyhub` and verifies `.env` exists (never modified or printed).
 2. Runs `git fetch --prune origin` and `git checkout --detach "${GIT_COMMIT}"`.
 3. Computes `IMAGE_TAG=$(git rev-parse --short=7 HEAD)`.
 4. Validates `docker-compose.prod.yml` (`docker compose -f docker-compose.prod.yml config --quiet`).
 5. Builds/tags `agencyhub-backend:${IMAGE_TAG}`, `agencyhub-frontend:${IMAGE_TAG}`, and `agencyhub-nginx:${IMAGE_TAG}` with Docker layer caching (or pulls from GHCR when `USE_GHCR=true`).
-6. Updates `IMAGE_TAG=${IMAGE_TAG}` in `/opt/agencyhub/.env` safely without altering or logging secrets.
+6. Updates `IMAGE_TAG=${IMAGE_TAG}` in `/home/ubuntu/agencyhub/.env` safely without altering or logging secrets.
 7. Ensures `db` is running without recreating or removing `postgres_data`.
 8. Runs `docker compose -f docker-compose.prod.yml run --rm --no-deps -e DJANGO_COLLECTSTATIC=false backend python manage.py migrate --noinput`.
 9. Recreates only `backend`, `frontend`, and `nginx` (`up -d --no-deps --no-build backend frontend nginx`) and runs `collectstatic --noinput`.
 10. Verifies container health (`db`, `backend`, `frontend`, `nginx`), `/nginx-health`, `/api/v1/health/`, and `/`.
-11. Appends the release entry to `/opt/agencyhub/.deploy_history` and retains the last 3 release image sets.
+11. Appends the release entry to `/home/ubuntu/agencyhub/.deploy_history` and retains the last 3 release image sets.
 
 ### Disabling or Adjusting the Approval Gate Later
 Stage 10 enforces manual approval via `input(..., submitter: "${env.DEPLOY_APPROVERS}")`. To auto-deploy `main` without manual approval later, either:
@@ -105,23 +105,23 @@ Stage 10 enforces manual approval via `input(..., submitter: "${env.DEPLOY_APPRO
 
 ## 5. Rollback Guide (`scripts/rollback.sh`)
 
-Every successful deployment records `<timestamp> <full_sha> <short_sha> deploy` in `/opt/agencyhub/.deploy_history` and retains the previous 3 tagged image sets on EC2 (`agencyhub-{backend,frontend,nginx}:<short_sha>`).
+Every successful deployment records `<timestamp> <full_sha> <short_sha> deploy` in `/home/ubuntu/agencyhub/.deploy_history` and retains the previous 3 tagged image sets on EC2 (`agencyhub-{backend,frontend,nginx}:<short_sha>`).
 
 ### Roll Back to the Immediately Preceding Release
 ```bash
-ssh -i ~/.ssh/agencyhub_jenkins_ed25519 agencyhub@15.206.68.162 \
-  "cd /opt/agencyhub && bash scripts/rollback.sh"
+ssh -i ~/.ssh/agencyhub_jenkins_ed25519 ubuntu@15.206.68.162 \
+  "cd /home/ubuntu/agencyhub && bash scripts/rollback.sh"
 ```
 
 ### Roll Back to a Specific Known-Good Commit SHA
 ```bash
 # Inspect retained releases
-ssh -i ~/.ssh/agencyhub_jenkins_ed25519 agencyhub@15.206.68.162 \
-  "cat /opt/agencyhub/.deploy_history && docker images 'agencyhub-*'"
+ssh -i ~/.ssh/agencyhub_jenkins_ed25519 ubuntu@15.206.68.162 \
+  "cat /home/ubuntu/agencyhub/.deploy_history && docker images 'agencyhub-*'"
 
 # Roll back using retained images (no rebuild, no volume removal)
-ssh -i ~/.ssh/agencyhub_jenkins_ed25519 agencyhub@15.206.68.162 \
-  "cd /opt/agencyhub && bash scripts/rollback.sh <short_or_full_sha>"
+ssh -i ~/.ssh/agencyhub_jenkins_ed25519 ubuntu@15.206.68.162 \
+  "cd /home/ubuntu/agencyhub && bash scripts/rollback.sh <short_or_full_sha>"
 ```
 
 ### Database Migration Policy During Rollback
@@ -149,7 +149,7 @@ ssh -i ~/.ssh/agencyhub_jenkins_ed25519 agencyhub@15.206.68.162 \
 | Symptom | Cause | Resolution |
 | --- | --- | --- |
 | `Could not resolve host: github.com` inside `infrawatch-jenkins` | Container started at boot before host network/DNS was active (stale `ExtServers: [host(127.0.0.1)]`) | Run `docker restart infrawatch-jenkins` to refresh container DNS from host `/etc/resolv.conf`. |
-| `Permission denied (publickey)` in Stage 11 | EC2 Security Group `sg-06676e92db33f2cea` does not allow your current ISP IP on port `22`, or key mismatch | Check `curl -s https://checkip.amazonaws.com`, update `admin_ssh_cidr` in Terraform if rotated, and verify `/home/agencyhub/.ssh/authorized_keys` matches `agencyhub-ec2-ssh`. |
+| `Permission denied (publickey)` in Stage 11 | EC2 Security Group `sg-06676e92db33f2cea` does not allow your current ISP IP on port `22`, or key mismatch | Check `curl -s https://checkip.amazonaws.com`, update `admin_ssh_cidr` in Terraform if rotated, and verify `/home/ubuntu/.ssh/authorized_keys` matches `agencyhub-ec2-ssh`. |
 | Backend CI fails on `ruff format --check .` | Unformatted Python code pushed | Run `cd backend && .venv/bin/ruff format .` locally, commit, and push. |
 | Stage 4 fails connecting to PostgreSQL | `postgres:16-alpine` container failed startup or network conflict | Inspect `post { always }` cleanup; verify no stale `agencyhub-ci-*` containers remain on host Docker. |
 | Stage 10 hangs | Waiting for operator approval | Open `http://localhost:8081/job/agencyhub-pipeline/`, log in as `siddharthghode`, and approve or abort (30-minute timeout). |

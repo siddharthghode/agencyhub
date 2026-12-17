@@ -4,7 +4,7 @@
 
 set -euo pipefail
 
-APP_DIR="${APP_DIR:-/opt/agencyhub}"
+APP_DIR="${APP_DIR:-/home/ubuntu/agencyhub}"
 COMPOSE_FILE="${COMPOSE_FILE:-docker-compose.prod.yml}"
 HISTORY_FILE="${APP_DIR}/.deploy_history"
 RETAIN_RELEASES="${RETAIN_RELEASES:-3}"

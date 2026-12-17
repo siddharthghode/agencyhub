@@ -7,8 +7,8 @@ tz: UTC
 # Application repository & deployment target
 app_repo_url: "https://github.com/siddharthghode/agencyhub.git"
 app_repo_version: "main"
-app_dir: "/opt/agencyhub"
-deploy_user: "agencyhub"
+app_dir: "/home/ubuntu/agencyhub"
+deploy_user: "ubuntu"
 compose_file: "docker-compose.prod.yml"
 
 # Docker group membership grants root-equivalent privileges on the host.
