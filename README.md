@@ -12,7 +12,7 @@ It centralizes management of:
 - Automated backups to AWS S3
 - Infrastructure and container monitoring
 
-> **Current Status:** Phase 6 Complete — Unified Repository (`agencyhub`) containing Backend, Frontend, WordPress Integration, Docker/Compose/Nginx, Terraform IaC, and Documentation.
+> **Current Status:** Phase 8 — Unified Repository (`agencyhub`) with Backend, Frontend, WordPress Integration, Docker/Compose/Nginx, Terraform IaC, Ansible, Jenkins CI/CD (`Jenkinsfile`), and Documentation.
 
 ---
 
@@ -29,8 +29,9 @@ agencyhub/
 ├── nginx/                    # Edge Nginx reverse proxy Dockerfile & routing config
 ├── terraform/                # AWS infrastructure provisioning (EC2, VPC, SG, IAM, S3)
 ├── ansible/                  # Server configuration management & deployment playbooks
-├── scripts/                  # Operator & automation scripts (scripts/manage.sh)
-├── docs/                     # Architecture, inventory, cost, WordPress & Docker docs
+├── scripts/                  # Operator & CI/CD scripts (manage.sh, deploy.sh, rollback.sh)
+├── docs/                     # Architecture, Terraform, Ansible, Jenkins CI/CD & Docker docs
+├── Jenkinsfile               # Declarative 12-stage Jenkins CI/CD pipeline
 ├── docker-compose.yml        # Local full-stack Docker Compose configuration
 ├── docker-compose.prod.yml   # Single-EC2 production Docker Compose configuration
 ├── .env.example              # Environment variable template (never commit .env)
@@ -80,6 +81,7 @@ Architecture diagrams, AWS inventory, cost estimates, and deployment guides live
 - [docs/cost-estimation.md](./docs/cost-estimation.md) — AWS monthly cost scenarios (`ap-south-1`)
 - [docs/terraform-deployment-guide.md](./docs/terraform-deployment-guide.md) — Terraform bootstrap, state, plan/apply, SSH & teardown guide
 - [ansible/README.md](./ansible/README.md) — Ansible controller setup, Vault secrets, playbook execution & verification guide
+- [docs/jenkins-cicd-guide.md](./docs/jenkins-cicd-guide.md) — Jenkins CI/CD pipeline, credentials, approval gate, EC2 deploy & rollback guide
 
 ---
 

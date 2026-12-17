@@ -41,9 +41,7 @@ class BackupSerializer(serializers.ModelSerializer):
         )
 
     def validate(self, attrs: dict) -> dict:
-        started_at = attrs.get(
-            "started_at", self.instance.started_at if self.instance else None
-        )
+        started_at = attrs.get("started_at", self.instance.started_at if self.instance else None)
         completed_at = attrs.get(
             "completed_at", self.instance.completed_at if self.instance else None
         )

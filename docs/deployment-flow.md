@@ -43,15 +43,16 @@ sequenceDiagram
 
 ## 3. Jenkins CI/CD Pipeline Flow
 
+See [docs/jenkins-cicd-guide.md](./jenkins-cicd-guide.md) for the full 12-stage `Jenkinsfile`, credential setup, approval gate, and `scripts/rollback.sh` procedure.
+
 ```mermaid
 flowchart LR
-    Commit["Git Push to agencyhub (main / PR)"] --> Webhook["GitHub Webhook"]
-    Webhook --> Jenkins["Jenkins Pipeline"]
-    Jenkins --> LintTest["Lint & Unit Tests (Django pytest + React build check)"]
-    LintTest -->|"Pass"| BuildCheck["Validate Docker Compose & Images"]
-    BuildCheck -->|"Main Branch"| Deploy["Trigger Ansible Deploy Playbook"]
-    Deploy --> Verify["Smoke Test (/api/v1/health/ & HTTP 200)"]
-    Verify --> Notify["Report Pipeline Status"]
+    Commit["Git Push to agencyhub (main / test branch)"] --> Trigger["Jenkins PollSCM / Webhook"]
+    Trigger --> LintTest["Backend (Ruff + Pytest/Postgres) & Frontend (ESLint + Vitest + Vite)"]
+    LintTest -->|"Pass"| BuildCheck["Build Deterministic SHA Docker Images"]
+    BuildCheck --> Gate["Deployment Approval Gate"]
+    Gate -->|"Approved"| Deploy["SSH (agencyhub) -> scripts/deploy.sh"]
+    Deploy --> Verify["Health Check (/nginx-health, /api/v1/health/, /)"]
 ```
 
 ---

@@ -19,9 +19,8 @@ from .serializers import BackupSerializer
 class BackupViewSet(viewsets.ModelViewSet):
     """Metadata CRUD endpoints for database, website, and server backups."""
 
-    queryset = (
-        Backup.objects.select_related("related_website", "related_server")
-        .order_by("-created_at")
+    queryset = Backup.objects.select_related("related_website", "related_server").order_by(
+        "-created_at"
     )
     serializer_class = BackupSerializer
     permission_classes = (RolePermission,)
