@@ -1,4 +1,4 @@
-# Infrastructure Design — AgencyHub
+# Infrastructure Design — CloudNotify
 
 ## 1. Design Goals
 

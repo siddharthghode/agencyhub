@@ -1,4 +1,4 @@
-# AWS Cost Estimation — AgencyHub (`ap-south-1` Mumbai)
+# AWS Cost Estimation — CloudNotify (`ap-south-1` Mumbai)
 
 > **Important:** Do **not** assume the deployment is free. AWS Free Tier (750 hrs/month of eligible `t3.micro` or `t3.small` in `ap-south-1` for accounts in their first 12 months, plus 30 GB EBS & 5 GB S3) only applies if your AWS account is still within its 12-month Free Tier window **and** total usage across **all** running instances in the account stays within 750 hrs/month. Because this account already runs 3 other EC2 instances continuously, any additional EC2 instance is billed at standard On-Demand rates unless existing instances are stopped.
 
@@ -31,4 +31,4 @@
 ### Key Takeaways
 1. **Stopping EC2 when idle saves ~75–90%** of monthly compute + IPv4 costs when no Elastic IP is attached.
 2. **Omitting an Elastic IP saves $3.65/mo** while stopped and avoids idle EIP charges.
-3. **Current Account Spend Context:** With 3 other EC2 instances (`1 × t3.small`, `2 × t3.micro`) and 3 Elastic IPs already running, consider stopping unused instances before deploying AgencyHub continuously.
+3. **Current Account Spend Context:** Keep unused EC2 instances stopped when not needed to minimize monthly compute and EIP costs while running CloudNotify.

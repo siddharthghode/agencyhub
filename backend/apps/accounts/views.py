@@ -11,8 +11,8 @@ from common.permissions import IsAdminOrManager, IsAdminRole
 
 from .models import User
 from .serializers import (
-    AgencyHubTokenObtainPairSerializer,
     ChangePasswordSerializer,
+    CloudNotifyTokenObtainPairSerializer,
     LogoutSerializer,
     UserAdminSerializer,
     UserProfileSerializer,
@@ -27,14 +27,14 @@ from .serializers import (
     examples=[
         OpenApiExample(
             "Login Request",
-            value={"email": "admin@agencyhub.local", "password": "StrongPassword123!"},
+            value={"email": "admin@cloudnotify.local", "password": "StrongPassword123!"},
             request_only=True,
         )
     ],
 )
 class LoginView(TokenObtainPairView):
     permission_classes = (permissions.AllowAny,)
-    serializer_class = AgencyHubTokenObtainPairSerializer
+    serializer_class = CloudNotifyTokenObtainPairSerializer
 
 
 @extend_schema(
@@ -93,7 +93,7 @@ class ChangePasswordView(APIView):
 
 @extend_schema(tags=["User Management"])
 class UserManagementViewSet(viewsets.ModelViewSet):
-    """ADMIN-only management of AgencyHub staff accounts."""
+    """ADMIN-only management of CloudNotify staff accounts."""
 
     queryset = User.objects.all().order_by("-created_at")
     serializer_class = UserAdminSerializer

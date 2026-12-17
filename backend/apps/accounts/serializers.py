@@ -86,7 +86,7 @@ class UserAdminSerializer(serializers.ModelSerializer):
         return instance
 
 
-class AgencyHubTokenObtainPairSerializer(TokenObtainPairSerializer):
+class CloudNotifyTokenObtainPairSerializer(TokenObtainPairSerializer):
     """JWT login serializer returning access/refresh tokens plus user info."""
 
     @classmethod

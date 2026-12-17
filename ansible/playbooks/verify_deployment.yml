@@ -1,6 +1,6 @@
 ---
 - name: Verify deployed CloudNotify containers, HTTP endpoints, Celery/Redis, and IAM access
-  hosts: agencyhub_servers
+  hosts: cloudnotify_servers
   become: true
   tasks:
     - name: Verify Docker version

@@ -5,7 +5,7 @@ app_environment: production
 tz: UTC
 
 # Application repository & deployment target (reuses existing EC2 directory)
-app_repo_url: "https://github.com/siddharthghode/agencyhub.git"
+app_repo_url: "https://github.com/siddharthghode/cloudnotify.git"
 app_repo_version: "main"
 app_dir: "/home/ubuntu/agencyhub"
 deploy_user: "ubuntu"

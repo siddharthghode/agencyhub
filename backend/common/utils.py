@@ -21,5 +21,5 @@ def validate_domain_name(value: str) -> None:
         )
     if not DOMAIN_REGEX.match(normalized):
         raise ValidationError(
-            "Enter a valid fully qualified domain name (e.g., agencyhub.example.com)."
+            "Enter a valid fully qualified domain name (e.g., cloudnotify.example.com)."
         )

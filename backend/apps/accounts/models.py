@@ -1,4 +1,4 @@
-"""Custom User model and manager for AgencyHub."""
+"""Custom User model and manager for CloudNotify."""
 
 import uuid
 
@@ -59,7 +59,7 @@ class UserManager(BaseUserManager):
 
 
 class User(AbstractBaseUser, PermissionsMixin):
-    """AgencyHub user model with role-based access control."""
+    """CloudNotify user model with role-based access control."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     email = models.EmailField(unique=True, max_length=255, db_index=True)

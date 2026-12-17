@@ -1,6 +1,6 @@
-# AgencyHub Terraform Infrastructure
+# CloudNotify Terraform Infrastructure
 
-Declarative AWS infrastructure provisioning for **AgencyHub** targeting **`ap-south-1` (Mumbai)**.
+Declarative AWS infrastructure provisioning for **CloudNotify** targeting **`ap-south-1` (Mumbai)** (reusing existing `agencyhub-dev-*` state resources without destroying live AWS infrastructure).
 
 > **Scope Boundary:** Terraform provisions AWS cloud primitives only (VPC, public subnet, IGW, Security Group, S3 backup bucket, EC2 IAM role/profile, and Ubuntu 24.04 LTS EC2 host). OS configuration, Docker installation, and application deployment are handled by **Ansible in Phase 7**.
 
@@ -14,7 +14,7 @@ flowchart TB
     Web["Public Web Traffic (:80 / :443)"]
 
     subgraph AWS["AWS Region: ap-south-1"]
-        subgraph VPC["AgencyHub VPC (10.20.0.0/16)"]
+        subgraph VPC["CloudNotify VPC (10.20.0.0/16)"]
             IGW["Internet Gateway"]
             subgraph Subnet["Public Subnet (10.20.1.0/24, ap-south-1a)"]
                 SG["Security Group (22: admin_ssh_cidr, 80 & 443: 0.0.0.0/0)"]

@@ -1,4 +1,4 @@
-"""Reusable pagination classes for AgencyHub."""
+"""Reusable pagination classes for CloudNotify."""
 
 from rest_framework.pagination import PageNumberPagination
 

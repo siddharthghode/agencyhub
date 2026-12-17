@@ -1,5 +1,5 @@
 ---
-- name: Restart agencyhub nginx
+- name: Restart cloudnotify nginx
   ansible.builtin.command: "docker compose -f {{ compose_file }} up -d --build nginx"
   args:
     chdir: "{{ app_dir }}"

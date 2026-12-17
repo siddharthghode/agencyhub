@@ -9,7 +9,7 @@ Idempotent server configuration and Dockerized deployment for the Terraform-prov
 Target host in `inventory/dev/hosts.yml`:
 - **Host IP:** `16.4.65.113` (Elastic IP `eipalloc-0cdbf51ce18635b12`)
 - **SSH User:** `ubuntu`
-- **Private Key:** Defaults to `~/Downloads/filevault/projects.pem` (override via `AGENCYHUB_SSH_KEY=/path/to/key.pem`; never copy `.pem` files into Git)
+- **Private Key:** Defaults to `~/Downloads/filevault/projects.pem` (override via `CLOUDNOTIFY_SSH_KEY=/path/to/key.pem`; never copy `.pem` files into Git)
 
 ```bash
 cd ansible

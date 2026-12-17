@@ -1,4 +1,4 @@
-"""Role-based and object-level permission classes for AgencyHub."""
+"""Role-based and object-level permission classes for CloudNotify."""
 
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 
