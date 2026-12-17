@@ -24,17 +24,18 @@ FULL_SHA="$(git rev-parse HEAD)"
 SHORT_SHA="$(git rev-parse --short=7 HEAD)"
 export IMAGE_TAG="${SHORT_SHA}"
 
-log "Checked out commit ${FULL_SHA} (IMAGE_TAG=${IMAGE_TAG})."
+PROXY_SVC="$(edge_proxy_service)"
+log "Checked out commit ${FULL_SHA} (IMAGE_TAG=${IMAGE_TAG}, proxy=${PROXY_SVC})."
 
 log "Validating Docker Compose configuration..."
 dc config --quiet
 
 if [ "${USE_GHCR:-false}" = "true" ]; then
   log "Pulling prebuilt images for tag ${IMAGE_TAG} from GHCR..."
-  dc pull backend frontend nginx
+  dc pull backend frontend "${PROXY_SVC}"
 else
   log "Building production images with Docker layer caching (tag ${IMAGE_TAG})..."
-  dc build backend frontend nginx
+  dc build backend frontend "${PROXY_SVC}"
 fi
 
 update_env_image_tag "${IMAGE_TAG}"
@@ -47,8 +48,8 @@ wait_for_redis
 log "Applying Django database migrations safely..."
 dc run --rm --no-deps -e DJANGO_COLLECTSTATIC=false backend python manage.py migrate --noinput
 
-log "Recreating application services (backend, celery-worker, frontend, nginx)..."
-dc up -d --no-deps --no-build backend celery-worker frontend nginx
+log "Recreating application services (backend, celery-worker, frontend, ${PROXY_SVC})..."
+dc up -d --no-deps --no-build backend celery-worker frontend "${PROXY_SVC}"
 
 log "Collecting Django static files..."
 dc exec -T backend python manage.py collectstatic --noinput

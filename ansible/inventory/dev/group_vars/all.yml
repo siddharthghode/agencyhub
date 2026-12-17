@@ -7,7 +7,7 @@ tz: UTC
 # Application repository & deployment target (reuses existing EC2 directory)
 app_repo_url: "https://github.com/siddharthghode/cloudnotify.git"
 app_repo_version: "main"
-app_dir: "/home/ubuntu/agencyhub"
+app_dir: "/home/ubuntu/cloudnotify"
 deploy_user: "ubuntu"
 compose_file: "docker-compose.prod.yml"
 
@@ -20,10 +20,10 @@ aws_ses_from_email: "noreply@example.com"
 aws_ses_configuration_set: ""
 
 # Web / Nginx / Django / ASGI / Celery production settings
-app_domain: ""
+app_domain: "claoudyboom.duckdns.org"
 nginx_http_port: 80
 django_debug: false
-django_tls_enabled: false
+django_tls_enabled: true
 django_secure_ssl_redirect: false
 celery_concurrency: 2
 cloudnotify_max_retries: 3

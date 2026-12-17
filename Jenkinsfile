@@ -192,6 +192,7 @@ EOF
                     docker build -t "cloudnotify-backend:${env.IMAGE_TAG}" -t "cloudnotify-backend:latest" ./backend
                     docker build --build-arg VITE_API_BASE_URL=/api -t "cloudnotify-frontend:${env.IMAGE_TAG}" -t "cloudnotify-frontend:latest" ./frontend
                     docker build -t "cloudnotify-nginx:${env.IMAGE_TAG}" -t "cloudnotify-nginx:latest" ./nginx
+                    docker build -t "cloudnotify-caddy:${env.IMAGE_TAG}" -t "cloudnotify-caddy:latest" ./caddy
 
                     # Ensure no .env secrets were baked into image layers.
                     docker run --rm --entrypoint sh "cloudnotify-backend:${env.IMAGE_TAG}" -c 'test ! -f /app/.env'
@@ -264,7 +265,7 @@ EOF
                             -o StrictHostKeyChecking=accept-new \
                             -o ConnectTimeout=20 \
                             "${EC2_SSH_USER}@${EC2_HOST}" \
-                            "cd /home/ubuntu/agencyhub && git fetch --prune origin && git checkout --detach '${GIT_COMMIT}' && bash scripts/deploy.sh '${GIT_COMMIT}'"
+                            "cd /home/ubuntu/cloudnotify && git fetch --prune origin && git checkout --detach '${GIT_COMMIT}' && bash scripts/deploy.sh '${GIT_COMMIT}'"
                     '''
                 }
             }
@@ -310,7 +311,7 @@ EOF
                             -o StrictHostKeyChecking=accept-new \
                             -o ConnectTimeout=20 \
                             "${EC2_SSH_USER}@${EC2_HOST}" \
-                            "cd /home/ubuntu/agencyhub && docker compose -f docker-compose.prod.yml ps"
+                            "cd /home/ubuntu/cloudnotify && bash scripts/manage.sh ps"
                     '''
                 }
             }

@@ -29,9 +29,10 @@ TARGET_FULL_SHA="$(printf '%s' "${TARGET_LINE}" | awk -F'\t' '{print $2}')"
 TARGET_SHORT_SHA="$(printf '%s' "${TARGET_LINE}" | awk -F'\t' '{print $3}')"
 export IMAGE_TAG="${TARGET_SHORT_SHA}"
 
-log "Preparing rollback from ${CURRENT_SHORT} to ${TARGET_FULL_SHA} (IMAGE_TAG=${IMAGE_TAG})..."
+PROXY_SVC="$(edge_proxy_service)"
+log "Preparing rollback from ${CURRENT_SHORT} to ${TARGET_FULL_SHA} (IMAGE_TAG=${IMAGE_TAG}, proxy=${PROXY_SVC})..."
 
-for img in cloudnotify-backend cloudnotify-frontend cloudnotify-nginx; do
+for img in cloudnotify-backend cloudnotify-frontend "cloudnotify-${PROXY_SVC}"; do
   if ! docker image inspect "${img}:${IMAGE_TAG}" >/dev/null 2>&1; then
     die "Retained image ${img}:${IMAGE_TAG} not found locally on EC2."
   fi
@@ -49,7 +50,7 @@ wait_for_postgres
 wait_for_redis
 
 log "Recreating application services from retained ${IMAGE_TAG} images (no DB schema rollback)..."
-dc up -d --no-deps --no-build backend celery-worker frontend nginx
+dc up -d --no-deps --no-build backend celery-worker frontend "${PROXY_SVC}"
 
 verify_stack_health
 record_release_history "${TARGET_FULL_SHA}" "${TARGET_SHORT_SHA}" "rollback"

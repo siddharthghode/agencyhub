@@ -1,0 +1,85 @@
+{
+	admin off
+}
+
+(cloudnotify_security_headers) {
+	header {
+		-Server
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "geolocation=(), microphone=(), camera=()"
+	}
+}
+
+(cloudnotify_routes) {
+	request_body {
+		max_size 5MB
+	}
+
+	handle /caddy-health {
+		respond "healthy\n" 200
+	}
+
+	handle /nginx-health {
+		respond "healthy\n" 200
+	}
+
+	handle_path /static/* {
+		root * /app/staticfiles
+		header Cache-Control "public, max-age=2592000"
+		file_server
+	}
+
+	handle_path /media/* {
+		root * /app/mediafiles
+		header Cache-Control "public, max-age=604800"
+		file_server
+	}
+
+	handle /api/* {
+		reverse_proxy backend:8000 {
+			transport http {
+				dial_timeout 10s
+				read_timeout 60s
+			}
+		}
+	}
+
+	handle /ws/* {
+		reverse_proxy backend:8000 {
+			transport http {
+				dial_timeout 10s
+				read_timeout 3600s
+			}
+		}
+	}
+
+	handle /admin {
+		redir /admin/ permanent
+	}
+
+	handle /admin/* {
+		reverse_proxy backend:8000 {
+			transport http {
+				dial_timeout 10s
+				read_timeout 60s
+			}
+		}
+	}
+
+	handle {
+		reverse_proxy frontend:8080
+	}
+}
+
+{$CADDY_SITE_ADDRESS:claoudyboom.duckdns.org} {
+	import cloudnotify_security_headers
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	import cloudnotify_routes
+}
+
+:80 {
+	import cloudnotify_security_headers
+	import cloudnotify_routes
+}

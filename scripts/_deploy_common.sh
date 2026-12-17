@@ -4,8 +4,9 @@
 
 set -euo pipefail
 
-APP_DIR="${APP_DIR:-/home/ubuntu/agencyhub}"
+APP_DIR="${APP_DIR:-/home/ubuntu/cloudnotify}"
 COMPOSE_FILE="${COMPOSE_FILE:-docker-compose.prod.yml}"
+CADDY_COMPOSE_FILE="${CADDY_COMPOSE_FILE:-docker-compose.caddy.yml}"
 HISTORY_FILE="${APP_DIR}/.deploy_history"
 RETAIN_RELEASES="${RETAIN_RELEASES:-3}"
 
@@ -18,8 +19,47 @@ die() {
   exit 1
 }
 
+read_env_var() {
+  local key="$1"
+  local default_val="${2:-}"
+  local val=""
+  if [ -f "${APP_DIR}/.env" ]; then
+    val="$(grep -E "^${key}=" "${APP_DIR}/.env" | tail -n 1 | cut -d= -f2- || true)"
+  fi
+  printf '%s' "${val:-$default_val}"
+}
+
+use_caddy_proxy() {
+  if [ "${USE_CADDY:-auto}" = "true" ]; then
+    return 0
+  fi
+  if [ "${USE_CADDY:-auto}" = "false" ]; then
+    return 1
+  fi
+  if [ -f "${APP_DIR}/${CADDY_COMPOSE_FILE}" ] && {
+    docker ps --format '{{.Names}}' 2>/dev/null | grep -q 'caddy' ||
+    [ "$(read_env_var DJANGO_TLS_ENABLED False)" = "True" ] ||
+    [ "$(read_env_var DJANGO_TLS_ENABLED false)" = "true" ];
+  }; then
+    return 0
+  fi
+  return 1
+}
+
+edge_proxy_service() {
+  if use_caddy_proxy; then
+    printf 'caddy'
+  else
+    printf 'nginx'
+  fi
+}
+
 dc() {
-  IMAGE_TAG="${IMAGE_TAG}" docker compose -f "${COMPOSE_FILE}" "$@"
+  local compose_args=(-f "${COMPOSE_FILE}")
+  if use_caddy_proxy; then
+    compose_args+=(-f "${CADDY_COMPOSE_FILE}")
+  fi
+  IMAGE_TAG="${IMAGE_TAG:-latest}" docker compose "${compose_args[@]}" "$@"
 }
 
 require_env_file() {
@@ -43,10 +83,12 @@ update_env_image_tag() {
 }
 
 wait_for_postgres() {
-  local attempt
+  local db_user db_name attempt
+  db_user="$(read_env_var POSTGRES_USER cloudnotify_user)"
+  db_name="$(read_env_var POSTGRES_DB cloudnotify)"
   for attempt in $(seq 1 20); do
-    if dc exec -T db pg_isready -U agencyhub_user -d agencyhub >/dev/null 2>&1; then
-      log "PostgreSQL is ready."
+    if dc exec -T db pg_isready -U "${db_user}" -d "${db_name}" >/dev/null 2>&1; then
+      log "PostgreSQL is ready (${db_name})."
       return 0
     fi
     sleep 3
@@ -86,21 +128,27 @@ wait_for_service_health() {
 }
 
 verify_stack_health() {
-  local svc
-  for svc in db redis backend celery-worker frontend nginx; do
+  local proxy_svc svc
+  proxy_svc="$(edge_proxy_service)"
+  for svc in db redis backend celery-worker frontend "${proxy_svc}"; do
     wait_for_service_health "${svc}"
   done
 
-  local nginx_health api_health
-  nginx_health="$(dc exec -T nginx wget -q -O - http://127.0.0.1:8080/nginx-health)"
-  [ "${nginx_health}" = "healthy" ] || die "Unexpected /nginx-health response: ${nginx_health}"
+  local proxy_health api_health
+  if [ "${proxy_svc}" = "caddy" ]; then
+    proxy_health="$(dc exec -T caddy wget -q -O - http://127.0.0.1/caddy-health)"
+    [ "${proxy_health}" = "healthy" ] || die "Unexpected /caddy-health response: ${proxy_health}"
+    dc exec -T caddy wget -q -O /dev/null http://127.0.0.1/ || die "Frontend HTTP check via Caddy failed."
+  else
+    proxy_health="$(dc exec -T nginx wget -q -O - http://127.0.0.1:8080/nginx-health)"
+    [ "${proxy_health}" = "healthy" ] || die "Unexpected /nginx-health response: ${proxy_health}"
+    dc exec -T nginx wget -q -O /dev/null http://127.0.0.1:8080/ || die "Frontend HTTP check via Nginx failed."
+  fi
 
   api_health="$(dc exec -T backend python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/api/health/', timeout=5).read().decode())")"
   echo "${api_health}" | grep -q '"status":"healthy"' || die "API health check failed: ${api_health}"
   echo "${api_health}" | grep -q '"database":"connected"' || die "Database connectivity check failed: ${api_health}"
   echo "${api_health}" | grep -q '"redis":"connected"' || die "Redis connectivity check failed: ${api_health}"
-
-  dc exec -T nginx wget -q -O /dev/null http://127.0.0.1:8080/ || die "Frontend HTTP check failed."
 
   local ws_status
   ws_status="$(dc exec -T backend python -c "import urllib.request, urllib.error
@@ -112,7 +160,7 @@ except urllib.error.HTTPError as e:
 ")"
   [ "${ws_status}" != "404" ] && [ "${ws_status}" != "502" ] || die "ASGI WebSocket route check failed: status=${ws_status}"
 
-  log "Health verification passed: ${api_health}"
+  log "Health verification passed (${proxy_svc}): ${api_health}"
 }
 
 record_release_history() {
@@ -132,7 +180,7 @@ prune_old_release_images() {
     keep_tags="$(printf '%s\n%s\n' "${keep_tags}" "${IMAGE_TAG}" | sort -u)"
   fi
 
-  for img in cloudnotify-backend cloudnotify-frontend cloudnotify-nginx; do
+  for img in cloudnotify-backend cloudnotify-frontend cloudnotify-nginx cloudnotify-caddy; do
     for tag in $(docker images --format '{{.Repository}}:{{.Tag}}' "${img}" | awk -F: '{print $2}' | grep -v '^<none>$' || true); do
       if [ "${tag}" = "latest" ]; then
         continue

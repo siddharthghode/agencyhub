@@ -95,7 +95,7 @@
 - name: Wait for PostgreSQL container to report healthy
   ansible.builtin.command: >-
     docker compose -f {{ compose_file }} exec -T db
-    pg_isready -U agencyhub_user -d agencyhub
+    pg_isready -U cloudnotify_user -d cloudnotify
   args:
     chdir: "{{ app_dir }}"
   become: true
