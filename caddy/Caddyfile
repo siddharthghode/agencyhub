@@ -18,11 +18,11 @@
 	}
 
 	handle /caddy-health {
-		respond "healthy\n" 200
+		respond "healthy" 200
 	}
 
 	handle /nginx-health {
-		respond "healthy\n" 200
+		respond "healthy" 200
 	}
 
 	handle_path /static/* {
