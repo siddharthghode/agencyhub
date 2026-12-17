@@ -192,7 +192,7 @@ ansible-playbook playbooks/verify_deployment.yml
 
 ## 11. Jenkins Pipeline Stages
 
-[`Jenkinsfile`](file:///home/archsid/git/agencyhub/Jenkinsfile) preserves existing credentials (`agencyhub-ec2-ssh`, `agencyhub-ec2-host`, `agencyhub-ghcr-creds`) and runs:
+[`Jenkinsfile`](file:///home/archsid/git/agencyhub/Jenkinsfile) drives the `cloudnotify-pipeline` job (preserving existing credentials `agencyhub-ec2-ssh`, `agencyhub-ec2-host`, `agencyhub-ghcr-creds`) and runs:
 1. **Checkout**
 2. **Backend Dependency Installation**
 3. **Django System Checks & Lint** (`manage.py check`, `ruff check`, `ruff format --check`)

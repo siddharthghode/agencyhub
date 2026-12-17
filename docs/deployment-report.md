@@ -38,7 +38,7 @@
 | **PostgreSQL & Redis Connectivity** | Verified locally in Docker Compose; on EC2, `agencyhub-db-1` is healthy and preserves `postgres_data` volume | Verified after rollout via `/api/health/` |
 | **Celery Worker Status** | Verified locally in Docker Compose (`cn-localtest-celery-worker-1` healthy & consuming Redis tasks) | Verified on EC2 after rollout |
 | **Nginx Status** | `agencyhub-nginx-1` healthy on EC2 (`http://16.4.65.113/nginx-health` → `healthy`) | Updated config deploys with next rollout |
-| **Jenkins Pipeline (`agencyhub-pipeline`)** | Configured in local Jenkins (`http://localhost:8081/job/agencyhub-pipeline/`) pointing to `origin/main` | Verify `agencyhub-ec2-host` Jenkins credential is `16.4.65.113`, then trigger build after pushing to GitHub |
+| **Jenkins Pipeline (`cloudnotify-pipeline`)** | Updated in local Jenkins (`http://localhost:8081/job/cloudnotify-pipeline/`) pointing to `https://github.com/siddharthghode/cloudnotify.git` (`main`) | Verify `agencyhub-ec2-host` Jenkins credential is `16.4.65.113`, then approve deployment in Stage 10 |
 | **SES Verification Status** | `project-deployment-user` lacked `ses:GetAccount` / `ses:ListEmailIdentities` permissions; IAM send policy (`cloudnotify-dev-ses-send-policy`) attached to `agencyhub-dev-ec2-role` | Verify sender identity (`AWS_SES_FROM_EMAIL`) and test recipient (if in sandbox) in AWS Console (`ap-south-1`), and set `aws_ses_from_email` in `ansible/inventory/dev/group_vars/all.yml` |
 
 ---
@@ -47,4 +47,4 @@
 1. **Verify SES Sender Identity:** Confirm a verified sender email/domain in Amazon SES (`ap-south-1`) and set `aws_ses_from_email` in [all.yml](file:///home/archsid/git/agencyhub/ansible/inventory/dev/group_vars/all.yml).
 2. **Verify Jenkins Credential `agencyhub-ec2-host`:** Ensure it points to `16.4.65.113` (not the old IP `15.206.68.162`).
 3. **Commit & Push Manually:** Commit the CloudNotify changes and push to `origin/main`.
-4. **Deploy & Verify:** Run Ansible `ansible-playbook -i inventory/dev/hosts.yml playbooks/deploy_cloudnotify.yml` (to update `/home/ubuntu/agencyhub/.env` with `16.4.65.113` and SES/Redis vars) or trigger `agencyhub-pipeline` in Jenkins, then verify `http://16.4.65.113/api/health/` and test real SES email delivery to a verified recipient.
+4. **Deploy & Verify:** Run Ansible `ansible-playbook -i inventory/dev/hosts.yml playbooks/deploy_cloudnotify.yml` (to update `/home/ubuntu/agencyhub/.env` with `16.4.65.113` and SES/Redis vars) or approve `cloudnotify-pipeline` in Jenkins, then verify `http://16.4.65.113/api/health/` and test real SES email delivery to a verified recipient.
