@@ -148,6 +148,7 @@ ssh -i ~/.ssh/agencyhub_jenkins_ed25519 agencyhub@15.206.68.162 \
 
 | Symptom | Cause | Resolution |
 | --- | --- | --- |
+| `Could not resolve host: github.com` inside `infrawatch-jenkins` | Container started at boot before host network/DNS was active (stale `ExtServers: [host(127.0.0.1)]`) | Run `docker restart infrawatch-jenkins` to refresh container DNS from host `/etc/resolv.conf`. |
 | `Permission denied (publickey)` in Stage 11 | EC2 Security Group `sg-06676e92db33f2cea` does not allow your current ISP IP on port `22`, or key mismatch | Check `curl -s https://checkip.amazonaws.com`, update `admin_ssh_cidr` in Terraform if rotated, and verify `/home/agencyhub/.ssh/authorized_keys` matches `agencyhub-ec2-ssh`. |
 | Backend CI fails on `ruff format --check .` | Unformatted Python code pushed | Run `cd backend && .venv/bin/ruff format .` locally, commit, and push. |
 | Stage 4 fails connecting to PostgreSQL | `postgres:16-alpine` container failed startup or network conflict | Inspect `post { always }` cleanup; verify no stale `agencyhub-ci-*` containers remain on host Docker. |
