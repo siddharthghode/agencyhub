@@ -1,4 +1,24 @@
 ---
+- name: Check that encrypted Ansible Vault file exists on controller
+  ansible.builtin.stat:
+    path: "{{ inventory_dir }}/group_vars/vault.yml"
+  delegate_to: localhost
+  become: false
+  register: vault_file_stat
+
+- name: Fail if group_vars/vault.yml is missing
+  ansible.builtin.assert:
+    that:
+      - vault_file_stat.stat.exists
+    fail_msg: >-
+      Missing {{ inventory_dir }}/group_vars/vault.yml.
+      Copy vault.yml.example to vault.yml, set real secrets, and encrypt with ansible-vault.
+
+- name: Load encrypted production secrets from Ansible Vault
+  ansible.builtin.include_vars:
+    file: "{{ inventory_dir }}/group_vars/vault.yml"
+  no_log: true
+
 - name: Assert required production secrets are supplied via Ansible Vault
   ansible.builtin.assert:
     that:
@@ -25,10 +45,13 @@
     mode: "0750"
 
 - name: Configure git safe.directory for deployment user
-  ansible.builtin.command: "git config --global --add safe.directory {{ app_dir }}"
+  community.general.git_config:
+    name: safe.directory
+    value: "{{ app_dir }}"
+    scope: global
+    state: present
   become: true
   become_user: "{{ deploy_user }}"
-  changed_when: false
 
 - name: Clone or update AgencyHub repository
   ansible.builtin.git:
@@ -67,7 +90,10 @@
   become: true
   become_user: "{{ deploy_user }}"
   register: compose_up_result
-  changed_when: "'Started' in compose_up_result.stderr or 'Created' in compose_up_result.stderr or 'Recreated' in compose_up_result.stderr"
+  changed_when: >-
+    'Started' in (compose_up_result.stderr + compose_up_result.stdout)
+    or 'Created' in (compose_up_result.stderr + compose_up_result.stdout)
+    or 'Recreated' in (compose_up_result.stderr + compose_up_result.stdout)
 
 - name: Wait for PostgreSQL container to report healthy
   ansible.builtin.command: >-

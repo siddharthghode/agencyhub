@@ -43,7 +43,7 @@ wp-config.php
 postgres_data/
 prometheus_data/
 grafana_data/
-backups/
+/backups/
 
 # Secrets & Keys
 *.pem

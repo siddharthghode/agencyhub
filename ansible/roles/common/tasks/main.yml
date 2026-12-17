@@ -25,12 +25,13 @@
       - python3-pip
       - python3-venv
       - ufw
+      - chrony
     state: present
 
 - name: Configure system timezone to UTC
   community.general.timezone:
     name: "{{ tz | default('UTC') }}"
-  notify: Restart systemd-timesyncd
+  notify: Restart chrony
 
 - name: Ensure essential system services are enabled and running
   ansible.builtin.systemd:
@@ -39,7 +40,8 @@
     state: started
   loop:
     - ssh
-    - systemd-timesyncd
+    - cron
+    - chrony
 
 - name: Check if AWS CLI v2 is installed
   ansible.builtin.stat:
@@ -51,7 +53,7 @@
   block:
     - name: Download official AWS CLI v2 archive
       ansible.builtin.get_url:
-        url: "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip"
+        url: "https://awscli.amazonaws.com/awscli-exe-linux-{{ 'aarch64' if ansible_facts['architecture'] == 'aarch64' else 'x86_64' }}.zip"
         dest: /tmp/awscliv2.zip
         mode: "0644"
 

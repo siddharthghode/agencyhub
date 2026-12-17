@@ -18,14 +18,15 @@
     uris: https://download.docker.com/linux/ubuntu
     suites: "{{ ansible_facts['distribution_release'] }}"
     components: stable
-    architectures: amd64
+    architectures: "{{ 'arm64' if ansible_facts['architecture'] == 'aarch64' else 'amd64' }}"
     signed_by: /etc/apt/keyrings/docker.asc
     state: present
+  register: docker_repo_added
 
-- name: Update apt cache after adding Docker repository
+- name: Refresh apt cache when Docker repository changed
   ansible.builtin.apt:
     update_cache: true
-    cache_valid_time: 3600
+  when: docker_repo_added.changed
 
 - name: Install Docker Engine, CLI, containerd, and Compose plugin
   ansible.builtin.apt:

@@ -3,5 +3,5 @@
   hosts: agencyhub_servers
   become: true
   roles:
-    - security
     - common
+    - security

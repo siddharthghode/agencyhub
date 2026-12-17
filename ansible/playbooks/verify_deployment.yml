@@ -13,14 +13,27 @@
       changed_when: false
       register: verify_compose_ver
 
+    - name: Verify Docker daemon is active
+      ansible.builtin.command: systemctl is-active docker
+      changed_when: false
+
     - name: Verify Docker Compose services are running
-      ansible.builtin.command: "docker compose -f {{ compose_file }} ps"
+      ansible.builtin.command: "docker compose -f {{ compose_file }} ps --services --status running"
       args:
         chdir: "{{ app_dir }}"
       become: true
       become_user: "{{ deploy_user }}"
       changed_when: false
       register: verify_compose_ps
+
+    - name: Assert core AgencyHub services are running
+      ansible.builtin.assert:
+        that:
+          - "'db' in verify_compose_ps.stdout_lines"
+          - "'backend' in verify_compose_ps.stdout_lines"
+          - "'frontend' in verify_compose_ps.stdout_lines"
+          - "'nginx' in verify_compose_ps.stdout_lines"
+        fail_msg: "One or more core services are not running: {{ verify_compose_ps.stdout_lines }}"
 
     - name: Verify PostgreSQL readiness inside db container
       ansible.builtin.command: >-

@@ -1,4 +1,9 @@
 ---
+- name: Ensure UFW package is installed
+  ansible.builtin.apt:
+    name: ufw
+    state: present
+
 - name: Allow SSH through UFW before enabling firewall
   community.general.ufw:
     rule: allow
