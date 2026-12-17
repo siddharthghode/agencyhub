@@ -4,7 +4,7 @@ import type { RefreshResponse } from '@/types/api'
 import { tokenStorage } from '@/utils/tokenStorage'
 
 export const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1'
+  import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api'
 
 interface RetryableRequestConfig extends InternalAxiosRequestConfig {
   _retry?: boolean
@@ -41,6 +41,11 @@ async function performTokenRefresh(): Promise<string> {
 }
 
 apiClient.interceptors.request.use((config) => {
+  const apiKey = tokenStorage.getApiKey()
+  if (apiKey && !config.headers['X-API-Key']) {
+    config.headers['X-API-Key'] = apiKey
+    return config
+  }
   const token = tokenStorage.getAccessToken()
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
@@ -58,7 +63,13 @@ apiClient.interceptors.response.use(
     const isAuthEndpoint =
       requestUrl.includes('/auth/login/') || requestUrl.includes('/auth/refresh/')
 
-    if (status === 401 && originalRequest && !originalRequest._retry && !isAuthEndpoint) {
+    if (
+      status === 401 &&
+      originalRequest &&
+      !originalRequest._retry &&
+      !isAuthEndpoint &&
+      !tokenStorage.getApiKey()
+    ) {
       originalRequest._retry = true
       try {
         if (!refreshPromise) {

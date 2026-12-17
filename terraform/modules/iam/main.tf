@@ -54,6 +54,27 @@ resource "aws_iam_role_policy" "s3_backup_access" {
   policy = data.aws_iam_policy_document.s3_backup_access.json
 }
 
+data "aws_iam_policy_document" "ses_send_access" {
+  statement {
+    sid       = "AllowCloudNotifySESSend"
+    effect    = "Allow"
+    actions   = ["ses:SendEmail", "ses:SendRawEmail"]
+    resources = ["*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestedRegion"
+      values   = ["ap-south-1"]
+    }
+  }
+}
+
+resource "aws_iam_role_policy" "ses_send_access" {
+  name   = "cloudnotify-dev-ses-send-policy"
+  role   = aws_iam_role.ec2.id
+  policy = data.aws_iam_policy_document.ses_send_access.json
+}
+
 resource "aws_iam_instance_profile" "ec2" {
   name = "${var.name_prefix}-ec2-profile"
   role = aws_iam_role.ec2.name

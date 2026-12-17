@@ -1,14 +1,12 @@
 import {
+  AppWindow,
+  BookOpen,
   ChevronLeft,
   ChevronRight,
-  DatabaseBackup,
-  Globe,
   LayoutDashboard,
-  LifeBuoy,
-  Server,
+  MailCheck,
+  Send,
   Settings,
-  ShieldCheck,
-  Users,
   X,
 } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
@@ -17,11 +15,8 @@ import { useAuth } from '@/features/auth/AuthContext'
 
 const NAV_ITEMS = [
   { to: '/dashboard', label: 'Overview', icon: LayoutDashboard },
-  { to: '/clients', label: 'Clients', icon: Users },
-  { to: '/websites', label: 'Websites', icon: Globe },
-  { to: '/infrastructure', label: 'Infrastructure', icon: Server },
-  { to: '/tickets', label: 'Support Tickets', icon: LifeBuoy },
-  { to: '/backups', label: 'Backups', icon: DatabaseBackup },
+  { to: '/applications', label: 'Applications', icon: AppWindow },
+  { to: '/deliveries', label: 'Delivery Logs', icon: MailCheck },
   { to: '/settings', label: 'Settings', icon: Settings },
 ]
 
@@ -38,24 +33,26 @@ export function Sidebar({
   onToggleCollapse,
   onCloseMobile,
 }: SidebarProps) {
-  const { user } = useAuth()
+  const { user, apiKeyApp } = useAuth()
   const initials = user
-    ? `${user.first_name?.[0] ?? ''}${user.last_name?.[0] ?? ''}`.toUpperCase() || 'AH'
-    : 'AH'
+    ? `${user.first_name?.[0] ?? ''}${user.last_name?.[0] ?? ''}`.toUpperCase() || 'CN'
+    : apiKeyApp
+      ? apiKeyApp.name.slice(0, 2).toUpperCase()
+      : 'CN'
 
   const content = (
     <div className="flex h-full flex-col border-r border-slate-200 bg-white">
       <div className="flex h-16 items-center justify-between border-b border-slate-200 px-4">
         <div className="flex items-center gap-2.5 overflow-hidden">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-white">
-            <ShieldCheck className="h-4 w-4" />
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-xs">
+            <Send className="h-4 w-4" />
           </div>
           {!collapsed && (
             <div className="truncate">
               <span className="text-sm font-semibold tracking-tight text-slate-900">
-                AgencyHub
+                CloudNotify
               </span>
-              <p className="text-[11px] leading-tight text-slate-500">Ops &amp; Infra</p>
+              <p className="text-[11px] leading-tight text-slate-500">SES Delivery Console</p>
             </div>
           )}
         </div>
@@ -96,9 +93,20 @@ export function Sidebar({
             {!collapsed && <span className="truncate">{label}</span>}
           </NavLink>
         ))}
+
+        <a
+          href="/api/docs/"
+          target="_blank"
+          rel="noreferrer"
+          title={collapsed ? 'API Docs (Swagger)' : undefined}
+          className="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+        >
+          <BookOpen className="h-4 w-4 shrink-0" />
+          {!collapsed && <span className="truncate">Swagger API Docs</span>}
+        </a>
       </nav>
 
-      {user && (
+      {(user || apiKeyApp) && (
         <div className="border-t border-slate-200 p-3">
           <div className="flex items-center gap-2.5 rounded-lg bg-slate-50 p-2">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-xs font-semibold text-white">
@@ -107,9 +115,11 @@ export function Sidebar({
             {!collapsed && (
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-semibold text-slate-900">
-                  {user.first_name} {user.last_name}
+                  {user ? `${user.first_name} ${user.last_name}` : apiKeyApp?.name}
                 </p>
-                <p className="truncate text-[11px] text-slate-500">{user.role}</p>
+                <p className="truncate text-[11px] text-slate-500">
+                  {user ? user.role : `API Key (${apiKeyApp?.key_prefix}...)`}
+                </p>
               </div>
             )}
           </div>

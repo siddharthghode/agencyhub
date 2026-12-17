@@ -1,4 +1,4 @@
-"""ASGI config for AgencyHub."""
+"""ASGI config for CloudNotify."""
 
 import os
 

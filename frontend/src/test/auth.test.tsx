@@ -13,46 +13,28 @@ vi.mock('@/api/dashboard', () => ({
   dashboardApi: {
     getMetrics: vi.fn().mockResolvedValue({
       summary: {
-        total_clients: 0,
-        total_websites: 0,
-        active_websites: 0,
-        total_servers: 0,
-        running_servers: 0,
-        open_tickets: 0,
-        critical_tickets: 0,
-        successful_backups: 0,
-        failed_backups: 0,
+        total_applications: 0,
+        active_applications: 0,
+        total_events: 0,
+        pending_events: 0,
+        processing_events: 0,
+        successful_emails: 0,
+        failed_emails: 0,
+        suppressed_emails: 0,
       },
       charts: {
-        tickets_by_status: [],
-        tickets_by_priority: [],
-        websites_by_status: [],
-        websites_by_cms: [],
-        servers_by_status: [],
-        backups_by_status: [],
+        deliveries_by_status: [],
+        events_by_type: [],
       },
+      applications: [],
+      recent_deliveries: [],
     }),
-  },
-}))
-
-vi.mock('@/api/websites', () => ({
-  websitesApi: { list: vi.fn().mockResolvedValue({ count: 0, next: null, previous: null, results: [] }) },
-}))
-vi.mock('@/api/tickets', () => ({
-  ticketsApi: { list: vi.fn().mockResolvedValue({ count: 0, next: null, previous: null, results: [] }) },
-}))
-vi.mock('@/api/backups', () => ({
-  backupsApi: { list: vi.fn().mockResolvedValue({ count: 0, next: null, previous: null, results: [] }) },
-}))
-vi.mock('@/api/infrastructure', () => ({
-  infrastructureApi: {
-    listServers: vi.fn().mockResolvedValue({ count: 0, next: null, previous: null, results: [] }),
   },
 }))
 
 const mockAdminUser: User = {
   id: '11111111-1111-1111-1111-111111111111',
-  email: 'admin@agencyhub.local',
+  email: 'admin@cloudnotify.local',
   first_name: 'Ada',
   last_name: 'Lovelace',
   role: 'ADMIN',
@@ -69,8 +51,8 @@ describe('Authentication & Protected Routes', () => {
   })
 
   it('redirects unauthenticated users from protected routes to /login', async () => {
-    renderWithProviders(<AppRoutes />, { initialEntries: ['/clients'] })
-    expect(await screen.findByText(/sign in to your account/i)).toBeInTheDocument()
+    renderWithProviders(<AppRoutes />, { initialEntries: ['/applications'] })
+    expect(await screen.findByText(/developer console/i)).toBeInTheDocument()
   })
 
   it('validates login form inputs before submitting', async () => {
@@ -95,15 +77,15 @@ describe('Authentication & Protected Routes', () => {
 
     renderWithProviders(<AppRoutes />, { initialEntries: ['/login'] })
 
-    await user.type(screen.getByLabelText(/email address/i), 'admin@agencyhub.local')
+    await user.type(screen.getByLabelText(/email address/i), 'admin@cloudnotify.local')
     await user.type(screen.getByLabelText(/password/i), 'StrongPass123!')
     await user.click(screen.getByRole('button', { name: /sign in/i }))
 
-    expect(await screen.findByText('Platform Overview')).toBeInTheDocument()
+    expect(await screen.findByText('Notification Delivery Overview')).toBeInTheDocument()
     expect(tokenStorage.getAccessToken()).toBe('access-jwt-123')
     expect(tokenStorage.getRefreshToken()).toBe('refresh-jwt-456')
-    expect(window.sessionStorage.getItem('agencyhub_refresh_token')).toBe('refresh-jwt-456')
-    expect(window.localStorage?.getItem?.('agencyhub_refresh_token') ?? null).toBeNull()
+    expect(window.sessionStorage.getItem('cloudnotify_refresh_token')).toBe('refresh-jwt-456')
+    expect(window.localStorage?.getItem?.('cloudnotify_refresh_token') ?? null).toBeNull()
   })
 
   it('restores session on mount using refresh token and clears on failure', async () => {
@@ -112,7 +94,7 @@ describe('Authentication & Protected Routes', () => {
 
     renderWithProviders(<AppRoutes />, { initialEntries: ['/dashboard'] })
 
-    expect(await screen.findByText(/sign in to your account/i)).toBeInTheDocument()
+    expect(await screen.findByText(/developer console/i)).toBeInTheDocument()
     await waitFor(() => {
       expect(tokenStorage.getRefreshToken()).toBeNull()
       expect(tokenStorage.getAccessToken()).toBeNull()

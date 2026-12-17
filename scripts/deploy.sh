@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploy a specific Git revision of AgencyHub on the EC2 host without touching persistent volumes.
+# Deploy a specific Git revision of CloudNotify on the EC2 host without touching persistent volumes.
 # Usage: scripts/deploy.sh <git_commit_or_ref>
 
 set -euo pipefail
@@ -39,15 +39,16 @@ fi
 
 update_env_image_tag "${IMAGE_TAG}"
 
-log "Ensuring PostgreSQL service is running without altering volumes..."
-dc up -d --no-recreate db
+log "Ensuring PostgreSQL and Redis services are running without altering volumes..."
+dc up -d --no-recreate db redis
 wait_for_postgres
+wait_for_redis
 
 log "Applying Django database migrations safely..."
 dc run --rm --no-deps -e DJANGO_COLLECTSTATIC=false backend python manage.py migrate --noinput
 
-log "Recreating application services (backend, frontend, nginx)..."
-dc up -d --no-deps --no-build backend frontend nginx
+log "Recreating application services (backend, celery-worker, frontend, nginx)..."
+dc up -d --no-deps --no-build backend celery-worker frontend nginx
 
 log "Collecting Django static files..."
 dc exec -T backend python manage.py collectstatic --noinput

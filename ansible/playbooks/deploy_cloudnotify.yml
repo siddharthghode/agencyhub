@@ -1,0 +1,7 @@
+---
+- name: Deploy CloudNotify application and configure Nginx reverse proxy
+  hosts: agencyhub_servers
+  become: true
+  roles:
+    - application
+    - nginx

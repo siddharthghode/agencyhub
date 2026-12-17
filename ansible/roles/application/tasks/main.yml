@@ -28,12 +28,9 @@
       - vault_postgres_password is defined
       - vault_postgres_password | length >= 12
       - "'REPLACE_WITH' not in vault_postgres_password"
-      - vault_wordpress_encryption_key is defined
-      - vault_wordpress_encryption_key | length >= 32
-      - "'REPLACE_WITH' not in vault_wordpress_encryption_key"
     fail_msg: >-
-      Required production secrets (vault_django_secret_key, vault_postgres_password,
-      vault_wordpress_encryption_key) must be provided in encrypted group_vars/vault.yml.
+      Required production secrets (vault_django_secret_key, vault_postgres_password)
+      must be provided in encrypted group_vars/vault.yml.
   no_log: true
 
 - name: Ensure application deployment directory exists
@@ -53,7 +50,7 @@
   become: true
   become_user: "{{ deploy_user }}"
 
-- name: Clone or update AgencyHub repository
+- name: Clone or update CloudNotify repository
   ansible.builtin.git:
     repo: "{{ app_repo_url }}"
     dest: "{{ app_dir }}"
@@ -73,7 +70,7 @@
     mode: "0600"
   no_log: true
   register: env_file_result
-  notify: Recreate agencyhub services
+  notify: Recreate cloudnotify services
 
 - name: Validate production Docker Compose configuration
   ansible.builtin.command: "docker compose -f {{ compose_file }} config --quiet"
@@ -83,7 +80,7 @@
   become_user: "{{ deploy_user }}"
   changed_when: false
 
-- name: Build and start AgencyHub containers without removing persistent volumes
+- name: Build and start CloudNotify containers without removing persistent volumes
   ansible.builtin.command: "docker compose -f {{ compose_file }} up -d --build"
   args:
     chdir: "{{ app_dir }}"
@@ -107,6 +104,18 @@
   retries: 15
   delay: 4
   until: pg_ready_result.rc == 0
+  changed_when: false
+
+- name: Wait for Redis container to report healthy
+  ansible.builtin.command: "docker compose -f {{ compose_file }} exec -T redis redis-cli ping"
+  args:
+    chdir: "{{ app_dir }}"
+  become: true
+  become_user: "{{ deploy_user }}"
+  register: redis_ready_result
+  retries: 10
+  delay: 3
+  until: redis_ready_result.rc == 0
   changed_when: false
 
 - name: Run Django database migrations

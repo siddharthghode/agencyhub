@@ -1,5 +1,5 @@
 ---
-- name: Verify deployed AgencyHub containers, HTTP endpoints, and IAM S3 access
+- name: Verify deployed CloudNotify containers, HTTP endpoints, Celery/Redis, and IAM access
   hosts: agencyhub_servers
   become: true
   tasks:
@@ -26,11 +26,13 @@
       changed_when: false
       register: verify_compose_ps
 
-    - name: Assert core AgencyHub services are running
+    - name: Assert core CloudNotify services are running
       ansible.builtin.assert:
         that:
           - "'db' in verify_compose_ps.stdout_lines"
+          - "'redis' in verify_compose_ps.stdout_lines"
           - "'backend' in verify_compose_ps.stdout_lines"
+          - "'celery-worker' in verify_compose_ps.stdout_lines"
           - "'frontend' in verify_compose_ps.stdout_lines"
           - "'nginx' in verify_compose_ps.stdout_lines"
         fail_msg: "One or more core services are not running: {{ verify_compose_ps.stdout_lines }}"
@@ -45,6 +47,14 @@
       become_user: "{{ deploy_user }}"
       changed_when: false
 
+    - name: Verify Redis readiness inside redis container
+      ansible.builtin.command: "docker compose -f {{ compose_file }} exec -T redis redis-cli ping"
+      args:
+        chdir: "{{ app_dir }}"
+      become: true
+      become_user: "{{ deploy_user }}"
+      changed_when: false
+
     - name: Verify frontend HTTP 200 through Nginx
       ansible.builtin.uri:
         url: "http://127.0.0.1:{{ nginx_http_port }}/"
@@ -52,37 +62,30 @@
         return_content: true
       register: verify_frontend
 
-    - name: Assert AgencyHub HTML title in frontend response
+    - name: Assert CloudNotify HTML title in frontend response
       ansible.builtin.assert:
         that:
-          - "'<title>AgencyHub' in verify_frontend.content"
+          - "'<title>CloudNotify' in verify_frontend.content"
 
     - name: Verify Django API health endpoint through Nginx
       ansible.builtin.uri:
-        url: "http://127.0.0.1:{{ nginx_http_port }}/api/v1/health/"
+        url: "http://127.0.0.1:{{ nginx_http_port }}/api/health/"
         status_code: 200
         return_content: true
       register: verify_api_health
 
-    - name: Assert PostgreSQL connected in API health payload
+    - name: Assert PostgreSQL and Redis connected in API health payload
       ansible.builtin.assert:
         that:
           - verify_api_health.json.status == 'healthy'
           - verify_api_health.json.database == 'connected'
+          - verify_api_health.json.redis == 'connected'
 
     - name: Verify EC2 IAM instance profile identity via AWS STS
       ansible.builtin.command: aws sts get-caller-identity --output json
       changed_when: false
       no_log: true
       register: verify_sts
-
-    - name: Verify S3 backup bucket access via EC2 IAM role
-      ansible.builtin.command: >-
-        aws s3api list-objects-v2
-        --bucket {{ s3_backup_bucket }}
-        --prefix backups/
-        --max-keys 1
-      changed_when: false
 
     - name: Display non-sensitive verification summary
       ansible.builtin.debug:

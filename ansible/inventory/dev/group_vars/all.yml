@@ -1,26 +1,25 @@
 ---
-# Non-sensitive configuration for AgencyHub dev EC2 host
-project_name: AgencyHub
+# Non-sensitive configuration for CloudNotify dev EC2 host
+project_name: CloudNotify
 app_environment: production
 tz: UTC
 
-# Application repository & deployment target
+# Application repository & deployment target (reuses existing EC2 directory)
 app_repo_url: "https://github.com/siddharthghode/agencyhub.git"
 app_repo_version: "main"
 app_dir: "/home/ubuntu/agencyhub"
 deploy_user: "ubuntu"
 compose_file: "docker-compose.prod.yml"
 
-# Docker group membership grants root-equivalent privileges on the host.
-# Explicitly enable only for the dedicated deployment user when required.
 docker_add_deploy_user: true
 
-# AWS / S3 metadata (authentication via EC2 IAM Instance Role — no static keys)
+# AWS & Amazon SES settings (authentication via EC2 IAM Instance Role — no static keys)
 aws_region: "ap-south-1"
 s3_backup_bucket: "agencyhub-prod-backups-493980122088"
+aws_ses_from_email: "noreply@example.com"
+aws_ses_configuration_set: ""
 
-# Web / Nginx / Django production settings
-# Leave app_domain empty until a custom domain + TLS certificate are configured.
+# Web / Nginx / Django / Celery production settings
 app_domain: ""
 nginx_http_port: 80
 django_debug: false
@@ -28,6 +27,17 @@ django_tls_enabled: false
 django_secure_ssl_redirect: false
 gunicorn_workers: 2
 gunicorn_threads: 2
+celery_concurrency: 2
+cloudnotify_max_retries: 3
+cloudnotify_retry_base_seconds: 15
+cloudnotify_event_rate_limit: "60/min"
+
+cloudnotify_public_base_url: >-
+  {{
+    ('https://' + app_domain)
+    if (app_domain | length > 0 and django_tls_enabled)
+    else ('http://' + ansible_host)
+  }}
 
 # Allowed hosts & CORS origins (automatically include EC2 public IP)
 django_allowed_hosts: >-
@@ -43,8 +53,3 @@ cors_allowed_origins: >-
     + (['http://' + app_domain, 'https://' + app_domain] if app_domain | length > 0 else []))
     | unique | join(',')
   }}
-
-# Optional WordPress integration flags
-wordpress_request_timeout: 10
-wordpress_allow_http: false
-wordpress_allow_local_urls: false

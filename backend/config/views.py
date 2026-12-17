@@ -1,159 +1,217 @@
-"""Aggregated dashboard and health check views."""
+"""Health check and developer dashboard views for CloudNotify."""
 
+import logging
+
+import redis
+from django.conf import settings
 from django.db import DatabaseError, connection
 from django.db.models import Count, Q
-from drf_spectacular.utils import OpenApiExample, extend_schema
+from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.backups.models import Backup, BackupStatus
-from apps.clients.models import Client
-from apps.infrastructure.models import ResourceStatus, Server
-from apps.support.models import Ticket, TicketPriority, TicketStatus
-from apps.websites.models import DeploymentStatus, Website
+from apps.applications.authentication import ApplicationPrincipal
+from apps.applications.models import Application, SuppressedEmail
+from apps.applications.permissions import IsApplicationOrAdmin
+from apps.notifications.models import Event, EventStatus, Notification, NotificationStatus
+
+logger = logging.getLogger(__name__)
+
+
+class HealthCheckResponseSerializer(serializers.Serializer):
+    status = serializers.CharField()
+    service = serializers.CharField()
+    database = serializers.CharField()
+    redis = serializers.CharField()
 
 
 class DashboardSummarySerializer(serializers.Serializer):
-    total_clients = serializers.IntegerField()
-    total_websites = serializers.IntegerField()
-    active_websites = serializers.IntegerField()
-    total_servers = serializers.IntegerField()
-    running_servers = serializers.IntegerField()
-    open_tickets = serializers.IntegerField()
-    critical_tickets = serializers.IntegerField()
-    successful_backups = serializers.IntegerField()
-    failed_backups = serializers.IntegerField()
+    total_applications = serializers.IntegerField()
+    active_applications = serializers.IntegerField()
+    total_events = serializers.IntegerField()
+    pending_events = serializers.IntegerField()
+    processing_events = serializers.IntegerField()
+    successful_emails = serializers.IntegerField()
+    failed_emails = serializers.IntegerField()
+    suppressed_emails = serializers.IntegerField()
 
 
 class DashboardResponseSerializer(serializers.Serializer):
     summary = DashboardSummarySerializer()
     charts = serializers.DictField()
-
-
-class HealthCheckResponseSerializer(serializers.Serializer):
-    status = serializers.CharField()
-    database = serializers.CharField()
-
-
-def _grouped_counts(queryset, field: str) -> list[dict]:
-    """Return [{label, count}] chart series using a single GROUP BY query."""
-    return [
-        {"label": row[field], "count": row["count"]}
-        for row in queryset.values(field).annotate(count=Count("id")).order_by(field)
-    ]
+    applications = serializers.ListField()
+    recent_deliveries = serializers.ListField()
 
 
 class HealthCheckView(APIView):
-    """Unauthenticated liveness and PostgreSQL readiness probe."""
+    """Unauthenticated liveness and PostgreSQL/Redis readiness probe."""
 
     permission_classes = (permissions.AllowAny,)
     authentication_classes = ()
 
     @extend_schema(
         tags=["Health"],
-        summary="Service and database health check",
+        summary="Service, PostgreSQL, and Redis health check",
         responses={200: HealthCheckResponseSerializer, 503: HealthCheckResponseSerializer},
     )
     def get(self, request) -> Response:
+        db_status = "connected"
+        redis_status = "skipped"
+        healthy = True
+
         try:
             with connection.cursor() as cursor:
                 cursor.execute("SELECT 1")
-            return Response(
-                {"status": "healthy", "database": "connected"},
-                status=status.HTTP_200_OK,
-            )
         except DatabaseError:
-            return Response(
-                {"status": "unhealthy", "database": "disconnected"},
-                status=status.HTTP_503_SERVICE_UNAVAILABLE,
-            )
+            db_status = "disconnected"
+            healthy = False
+
+        if getattr(settings, "CLOUDNOTIFY_HEALTHCHECK_REDIS", True):
+            try:
+                client = redis.Redis.from_url(
+                    settings.CELERY_BROKER_URL,
+                    socket_connect_timeout=2,
+                    socket_timeout=2,
+                )
+                client.ping()
+                redis_status = "connected"
+            except Exception as exc:
+                logger.warning("Redis health check failed: %s", exc.__class__.__name__)
+                redis_status = "disconnected"
+                healthy = False
+
+        return Response(
+            {
+                "status": "healthy" if healthy else "unhealthy",
+                "service": "cloudnotify",
+                "database": db_status,
+                "redis": redis_status,
+            },
+            status=status.HTTP_200_OK if healthy else status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
 
 
 class DashboardView(APIView):
-    """Aggregated operational KPIs and chart breakdowns for the React dashboard."""
+    """Aggregated CloudNotify metrics and recent delivery logs for the developer dashboard."""
 
-    permission_classes = (permissions.IsAuthenticated,)
+    permission_classes = (IsApplicationOrAdmin,)
 
     @extend_schema(
         tags=["Dashboard"],
-        summary="Get aggregated platform dashboard metrics",
-        description=(
-            "Returns KPI counts for dashboard cards (`summary`) and grouped breakdowns "
-            "(`charts`). `critical_tickets` counts unresolved/non-closed CRITICAL tickets."
-        ),
+        summary="Get CloudNotify developer dashboard summary",
         responses={200: DashboardResponseSerializer},
-        examples=[
-            OpenApiExample(
-                "Dashboard Response",
-                value={
-                    "summary": {
-                        "total_clients": 12,
-                        "total_websites": 28,
-                        "active_websites": 25,
-                        "total_servers": 4,
-                        "running_servers": 3,
-                        "open_tickets": 7,
-                        "critical_tickets": 1,
-                        "successful_backups": 42,
-                        "failed_backups": 2,
-                    },
-                    "charts": {
-                        "tickets_by_status": [{"label": "OPEN", "count": 7}],
-                        "tickets_by_priority": [{"label": "CRITICAL", "count": 1}],
-                        "websites_by_status": [{"label": "ACTIVE", "count": 25}],
-                        "websites_by_cms": [{"label": "WORDPRESS", "count": 18}],
-                        "servers_by_status": [{"label": "RUNNING", "count": 3}],
-                        "backups_by_status": [{"label": "COMPLETED", "count": 42}],
-                    },
-                },
-                response_only=True,
-            )
-        ],
     )
     def get(self, request) -> Response:
-        total_clients = Client.objects.count()
+        app_qs = Application.objects.all()
+        event_qs = Event.objects.all()
+        notif_qs = Notification.objects.select_related("application", "event")
+        suppression_qs = SuppressedEmail.objects.all()
 
-        website_stats = Website.objects.aggregate(
-            total_websites=Count("id"),
-            active_websites=Count("id", filter=Q(deployment_status=DeploymentStatus.ACTIVE)),
+        if isinstance(request.user, ApplicationPrincipal):
+            app_id = request.user.application.id
+            app_qs = app_qs.filter(id=app_id)
+            event_qs = event_qs.filter(application_id=app_id)
+            notif_qs = notif_qs.filter(application_id=app_id)
+            suppression_qs = suppression_qs.filter(source_application_id=app_id)
+
+        app_stats = app_qs.aggregate(
+            total_applications=Count("id"),
+            active_applications=Count("id", filter=Q(is_active=True)),
         )
-        server_stats = Server.objects.aggregate(
-            total_servers=Count("id"),
-            running_servers=Count("id", filter=Q(status=ResourceStatus.RUNNING)),
+        event_stats = event_qs.aggregate(
+            total_events=Count("id"),
+            pending_events=Count("id", filter=Q(status=EventStatus.PENDING)),
+            processing_events=Count("id", filter=Q(status=EventStatus.PROCESSING)),
         )
-        ticket_stats = Ticket.objects.aggregate(
-            open_tickets=Count("id", filter=Q(status=TicketStatus.OPEN)),
-            critical_tickets=Count(
+        notif_stats = notif_qs.aggregate(
+            successful_emails=Count("id", filter=Q(status=NotificationStatus.SENT)),
+            failed_emails=Count("id", filter=Q(status=NotificationStatus.FAILED)),
+        )
+
+        applications = list(
+            app_qs.annotate(
+                events_count=Count("events", distinct=True),
+                sent_count=Count(
+                    "notifications",
+                    filter=Q(notifications__status=NotificationStatus.SENT),
+                    distinct=True,
+                ),
+                failed_count=Count(
+                    "notifications",
+                    filter=Q(
+                        notifications__status__in=[
+                            NotificationStatus.FAILED,
+                            NotificationStatus.SUPPRESSED,
+                        ]
+                    ),
+                    distinct=True,
+                ),
+            )
+            .order_by("-created_at")
+            .values(
                 "id",
-                filter=Q(priority=TicketPriority.CRITICAL)
-                & ~Q(status__in=[TicketStatus.RESOLVED, TicketStatus.CLOSED]),
-            ),
+                "name",
+                "owner",
+                "api_key_prefix",
+                "is_active",
+                "rate_limit_per_minute",
+                "events_count",
+                "sent_count",
+                "failed_count",
+                "created_at",
+            )[:25]
         )
-        backup_stats = Backup.objects.aggregate(
-            successful_backups=Count("id", filter=Q(status=BackupStatus.COMPLETED)),
-            failed_backups=Count("id", filter=Q(status=BackupStatus.FAILED)),
-        )
+        for item in applications:
+            item["key_prefix"] = item.pop("api_key_prefix")
 
-        payload = {
-            "summary": {
-                "total_clients": total_clients,
-                "total_websites": website_stats["total_websites"],
-                "active_websites": website_stats["active_websites"],
-                "total_servers": server_stats["total_servers"],
-                "running_servers": server_stats["running_servers"],
-                "open_tickets": ticket_stats["open_tickets"],
-                "critical_tickets": ticket_stats["critical_tickets"],
-                "successful_backups": backup_stats["successful_backups"],
-                "failed_backups": backup_stats["failed_backups"],
+        recent_deliveries = [
+            {
+                "id": item.id,
+                "event_id": item.event_id,
+                "application_name": item.application.name,
+                "event_type": item.event.event_type,
+                "recipient_email": item.recipient_email,
+                "subject": item.event.subject,
+                "status": item.status,
+                "attempt_count": item.attempt_count,
+                "provider_message_id": item.provider_message_id,
+                "error_code": item.error_code,
+                "sent_at": item.sent_at,
+                "created_at": item.created_at,
+            }
+            for item in notif_qs.order_by("-created_at")[:15]
+        ]
+
+        deliveries_by_status = [
+            {"label": row["status"], "count": row["count"]}
+            for row in notif_qs.values("status").annotate(count=Count("id")).order_by("status")
+        ]
+        events_by_type = [
+            {"label": row["event_type"], "count": row["count"]}
+            for row in event_qs.values("event_type")
+            .annotate(count=Count("id"))
+            .order_by("-count")[:8]
+        ]
+
+        return Response(
+            {
+                "summary": {
+                    "total_applications": app_stats["total_applications"],
+                    "active_applications": app_stats["active_applications"],
+                    "total_events": event_stats["total_events"],
+                    "pending_events": event_stats["pending_events"],
+                    "processing_events": event_stats["processing_events"],
+                    "successful_emails": notif_stats["successful_emails"],
+                    "failed_emails": notif_stats["failed_emails"],
+                    "suppressed_emails": suppression_qs.count(),
+                },
+                "charts": {
+                    "deliveries_by_status": deliveries_by_status,
+                    "events_by_type": events_by_type,
+                },
+                "applications": applications,
+                "recent_deliveries": recent_deliveries,
             },
-            "charts": {
-                "tickets_by_status": _grouped_counts(Ticket.objects, "status"),
-                "tickets_by_priority": _grouped_counts(Ticket.objects, "priority"),
-                "websites_by_status": _grouped_counts(Website.objects, "deployment_status"),
-                "websites_by_cms": _grouped_counts(Website.objects, "cms_type"),
-                "servers_by_status": _grouped_counts(Server.objects, "status"),
-                "backups_by_status": _grouped_counts(Backup.objects, "status"),
-            },
-        }
-        return Response(payload, status=status.HTTP_200_OK)
+            status=status.HTTP_200_OK,
+        )

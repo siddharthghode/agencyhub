@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Shared deployment and rollback helpers for AgencyHub EC2 production stack.
+# Shared deployment and rollback helpers for CloudNotify EC2 production stack.
 # Sourced by scripts/deploy.sh and scripts/rollback.sh.
 
 set -euo pipefail
@@ -54,6 +54,18 @@ wait_for_postgres() {
   die "PostgreSQL did not become ready in time."
 }
 
+wait_for_redis() {
+  local attempt
+  for attempt in $(seq 1 20); do
+    if dc exec -T redis redis-cli ping 2>/dev/null | grep -q "PONG"; then
+      log "Redis is ready."
+      return 0
+    fi
+    sleep 2
+  done
+  die "Redis did not become ready in time."
+}
+
 wait_for_service_health() {
   local service="$1"
   local cid status attempt
@@ -75,7 +87,7 @@ wait_for_service_health() {
 
 verify_stack_health() {
   local svc
-  for svc in db backend frontend nginx; do
+  for svc in db redis backend celery-worker frontend nginx; do
     wait_for_service_health "${svc}"
   done
 
@@ -83,9 +95,10 @@ verify_stack_health() {
   nginx_health="$(dc exec -T nginx wget -q -O - http://127.0.0.1:8080/nginx-health)"
   [ "${nginx_health}" = "healthy" ] || die "Unexpected /nginx-health response: ${nginx_health}"
 
-  api_health="$(dc exec -T backend python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/', timeout=5).read().decode())")"
+  api_health="$(dc exec -T backend python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/api/health/', timeout=5).read().decode())")"
   echo "${api_health}" | grep -q '"status":"healthy"' || die "API health check failed: ${api_health}"
   echo "${api_health}" | grep -q '"database":"connected"' || die "Database connectivity check failed: ${api_health}"
+  echo "${api_health}" | grep -q '"redis":"connected"' || die "Redis connectivity check failed: ${api_health}"
 
   dc exec -T nginx wget -q -O /dev/null http://127.0.0.1:8080/ || die "Frontend HTTP check failed."
   log "Health verification passed: ${api_health}"
@@ -102,14 +115,13 @@ record_release_history() {
 }
 
 prune_old_release_images() {
-  # Retain the most recent RETAIN_RELEASES distinct short SHAs plus 'latest'.
   local keep_tags img tag
   keep_tags="$(awk -F'\t' '{print $3}' "${HISTORY_FILE}" 2>/dev/null | tac | awk '!seen[$0]++' | head -n "${RETAIN_RELEASES}")"
   if [ -n "${IMAGE_TAG:-}" ]; then
     keep_tags="$(printf '%s\n%s\n' "${keep_tags}" "${IMAGE_TAG}" | sort -u)"
   fi
 
-  for img in agencyhub-backend agencyhub-frontend agencyhub-nginx; do
+  for img in cloudnotify-backend cloudnotify-frontend cloudnotify-nginx; do
     for tag in $(docker images --format '{{.Repository}}:{{.Tag}}' "${img}" | awk -F: '{print $2}' | grep -v '^<none>$' || true); do
       if [ "${tag}" = "latest" ]; then
         continue

@@ -10,8 +10,8 @@ import psycopg
 
 host = os.environ.get("POSTGRES_HOST", "db")
 port = int(os.environ.get("POSTGRES_PORT", "5432"))
-dbname = os.environ.get("POSTGRES_DB", "agencyhub")
-user = os.environ.get("POSTGRES_USER", "agencyhub_user")
+dbname = os.environ.get("POSTGRES_DB", "cloudnotify")
+user = os.environ.get("POSTGRES_USER", "cloudnotify_user")
 password = os.environ.get("POSTGRES_PASSWORD", "")
 
 for attempt in range(1, 31):

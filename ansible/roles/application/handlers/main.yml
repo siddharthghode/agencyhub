@@ -1,6 +1,6 @@
 ---
-- name: Recreate agencyhub services
-  ansible.builtin.command: "docker compose -f {{ compose_file }} up -d --force-recreate backend frontend nginx"
+- name: Recreate cloudnotify services
+  ansible.builtin.command: "docker compose -f {{ compose_file }} up -d --force-recreate backend celery-worker frontend nginx"
   args:
     chdir: "{{ app_dir }}"
   become: true

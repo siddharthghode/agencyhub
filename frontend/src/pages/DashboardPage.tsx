@@ -1,12 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import {
-  AlertOctagon,
+  Activity,
+  AppWindow,
   CheckCircle2,
-  DatabaseBackup,
-  Globe,
-  LifeBuoy,
-  Server as ServerIcon,
-  Users,
+  MailWarning,
+  Send,
   XCircle,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -21,30 +19,22 @@ import {
   YAxis,
 } from 'recharts'
 
-import { backupsApi } from '@/api/backups'
 import { dashboardApi } from '@/api/dashboard'
-import { infrastructureApi } from '@/api/infrastructure'
-import { ticketsApi } from '@/api/tickets'
 import { PageHeader } from '@/components/common/PageHeader'
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/StateViews'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { KpiCard } from '@/components/dashboard/KpiCard'
+import { BlurText } from '@/components/reactbits/BlurText'
 import { FadeContent } from '@/components/reactbits/FadeContent'
-import { formatBytes, formatDateTime, getApiErrorMessage } from '@/utils/format'
+import { SpotlightCard } from '@/components/reactbits/SpotlightCard'
+import { formatDateTime, getApiErrorMessage } from '@/utils/format'
 
-const PRIORITY_COLORS: Record<string, string> = {
-  LOW: '#64748b',
-  MEDIUM: '#d97706',
-  HIGH: '#ea580c',
-  CRITICAL: '#e11d48',
-}
-
-const WEBSITE_STATUS_COLORS: Record<string, string> = {
-  ACTIVE: '#059669',
-  MAINTENANCE: '#d97706',
-  DEPLOYING: '#4f46e5',
-  INACTIVE: '#64748b',
+const DELIVERY_STATUS_COLORS: Record<string, string> = {
+  SENT: '#059669',
+  PENDING: '#d97706',
+  PROCESSING: '#4f46e5',
   FAILED: '#e11d48',
+  SUPPRESSED: '#ea580c',
 }
 
 export function DashboardPage() {
@@ -53,23 +43,8 @@ export function DashboardPage() {
     queryFn: () => dashboardApi.getMetrics(),
   })
 
-  const ticketsQuery = useQuery({
-    queryKey: ['tickets', 'dashboard-recent'],
-    queryFn: () => ticketsApi.list({ page_size: 5, ordering: '-created_at' }),
-  })
-
-  const backupsQuery = useQuery({
-    queryKey: ['backups', 'dashboard-recent'],
-    queryFn: () => backupsApi.list({ page_size: 5, ordering: '-created_at' }),
-  })
-
-  const serversQuery = useQuery({
-    queryKey: ['servers', 'dashboard-overview'],
-    queryFn: () => infrastructureApi.listServers({ page_size: 5 }),
-  })
-
   if (dashboardQuery.isLoading) {
-    return <LoadingState label="Loading platform overview..." />
+    return <LoadingState label="Loading CloudNotify delivery overview..." />
   }
 
   if (dashboardQuery.isError || !dashboardQuery.data) {
@@ -81,98 +56,75 @@ export function DashboardPage() {
     )
   }
 
-  const { summary, charts } = dashboardQuery.data
-  const recentTickets = ticketsQuery.data?.results ?? []
-  const recentBackups = backupsQuery.data?.results ?? []
-  const servers = serversQuery.data?.results ?? []
+  const { summary, charts, applications, recent_deliveries } = dashboardQuery.data
 
   return (
     <FadeContent className="space-y-6">
       <PageHeader
-        title="Platform Overview"
-        subtitle="Operational metrics across agency clients, websites, servers, tickets, and backups."
+        title={<BlurText>Notification Delivery Overview</BlurText>}
+        subtitle="Multi-tenant application registrations, queued notification events, and Amazon SES delivery health."
+        actions={
+          <Link
+            to="/applications"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800"
+          >
+            <Send className="h-3.5 w-3.5" />
+            Manage Applications
+          </Link>
+        }
       />
 
-      <section aria-label="Key metrics" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-        <KpiCard label="Total Clients" value={summary.total_clients} icon={Users} />
+      <section aria-label="Key metrics" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
-          label="Websites"
-          value={summary.total_websites}
-          helper={`${summary.active_websites} active deployments`}
-          icon={Globe}
+          label="Registered Applications"
+          value={summary.total_applications}
+          helper={`${summary.active_applications} active`}
+          icon={AppWindow}
+        />
+        <KpiCard
+          label="Total Events"
+          value={summary.total_events}
+          helper={`${summary.pending_events} pending · ${summary.processing_events} processing`}
+          icon={Activity}
+          tone="neutral"
+        />
+        <KpiCard
+          label="Successful Emails"
+          value={summary.successful_emails}
+          helper="Accepted by Amazon SES"
+          icon={CheckCircle2}
           tone="success"
         />
         <KpiCard
-          label="Servers"
-          value={summary.total_servers}
-          helper={`${summary.running_servers} running`}
-          icon={ServerIcon}
-          tone="success"
+          label="Failed Emails"
+          value={summary.failed_emails}
+          helper={`${summary.suppressed_emails} suppressed addresses`}
+          icon={summary.failed_emails > 0 ? XCircle : MailWarning}
+          tone={summary.failed_emails > 0 ? 'danger' : 'warning'}
         />
-        <KpiCard
-          label="Open Tickets"
-          value={summary.open_tickets}
-          helper={`${summary.critical_tickets} critical unresolved`}
-          icon={summary.critical_tickets > 0 ? AlertOctagon : LifeBuoy}
-          tone={summary.critical_tickets > 0 ? 'danger' : 'warning'}
-        />
-        <KpiCard
-          label="Successful Backups"
-          value={summary.successful_backups}
-          helper={`${summary.failed_backups} failed`}
-          icon={summary.failed_backups > 0 ? XCircle : CheckCircle2}
-          tone={summary.failed_backups > 0 ? 'warning' : 'success'}
-        />
-      </section>
-
-      <section className="grid gap-4 sm:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
-          <p className="text-xs text-slate-500">Active Websites</p>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-slate-900">
-            {summary.active_websites}
-          </p>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
-          <p className="text-xs text-slate-500">Running Servers</p>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-slate-900">
-            {summary.running_servers}
-          </p>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
-          <p className="text-xs text-slate-500">Critical Tickets</p>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-rose-600">
-            {summary.critical_tickets}
-          </p>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
-          <p className="text-xs text-slate-500">Failed Backups</p>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-rose-600">
-            {summary.failed_backups}
-          </p>
-        </div>
       </section>
 
       <section className="grid gap-6 lg:grid-cols-2">
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
+        <SpotlightCard className="p-5">
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-semibold text-slate-900">Website Status Distribution</h2>
-              <p className="text-xs text-slate-500">Deployment state across managed websites</p>
+              <h2 className="text-sm font-semibold text-slate-900">Delivery Status Breakdown</h2>
+              <p className="text-xs text-slate-500">Email outcomes across Amazon SES workers</p>
             </div>
-            <Link to="/websites" className="text-xs font-medium text-indigo-600 hover:underline">
-              View websites
+            <Link to="/deliveries" className="text-xs font-medium text-indigo-600 hover:underline">
+              View delivery logs
             </Link>
           </div>
-          {charts.websites_by_status.length === 0 ? (
+          {charts.deliveries_by_status.length === 0 ? (
             <EmptyState
-              title="No websites yet"
-              description="Add client websites to track deployment statuses."
+              title="No deliveries yet"
+              description="Queue a notification event to view SES delivery breakdowns."
             />
           ) : (
-            <div className="h-60 w-full">
+            <div className="h-56 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
-                  data={charts.websites_by_status}
+                  data={charts.deliveries_by_status}
                   margin={{ top: 8, right: 12, left: -16, bottom: 0 }}
                 >
                   <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
@@ -180,10 +132,10 @@ export function DashboardPage() {
                   <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748b' }} />
                   <Tooltip />
                   <Bar dataKey="count" radius={[6, 6, 0, 0]}>
-                    {charts.websites_by_status.map((entry) => (
+                    {charts.deliveries_by_status.map((entry) => (
                       <Cell
                         key={entry.label}
-                        fill={WEBSITE_STATUS_COLORS[entry.label] ?? '#475569'}
+                        fill={DELIVERY_STATUS_COLORS[entry.label] ?? '#475569'}
                       />
                     ))}
                   </Bar>
@@ -191,158 +143,135 @@ export function DashboardPage() {
               </ResponsiveContainer>
             </div>
           )}
-        </div>
+        </SpotlightCard>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
+        <SpotlightCard className="p-5">
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-semibold text-slate-900">Ticket Priority Distribution</h2>
-              <p className="text-xs text-slate-500">Support workload grouped by severity</p>
+              <h2 className="text-sm font-semibold text-slate-900">Top Event Types</h2>
+              <p className="text-xs text-slate-500">Most frequent notification event triggers</p>
             </div>
-            <Link to="/tickets" className="text-xs font-medium text-indigo-600 hover:underline">
-              View tickets
-            </Link>
-          </div>
-          {charts.tickets_by_priority.length === 0 ? (
-            <EmptyState
-              title="No support tickets"
-              description="Ticket priority metrics appear once tickets are logged."
-            />
-          ) : (
-            <div className="h-60 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={charts.tickets_by_priority}
-                  margin={{ top: 8, right: 12, left: -16, bottom: 0 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748b' }} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748b' }} />
-                  <Tooltip />
-                  <Bar dataKey="count" radius={[6, 6, 0, 0]}>
-                    {charts.tickets_by_priority.map((entry) => (
-                      <Cell
-                        key={entry.label}
-                        fill={PRIORITY_COLORS[entry.label] ?? '#475569'}
-                      />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-        </div>
-      </section>
-
-      <section className="grid gap-6 lg:grid-cols-3">
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-slate-900">Recent Support Tickets</h2>
-            <Link to="/tickets" className="text-xs font-medium text-indigo-600 hover:underline">
-              All tickets
-            </Link>
-          </div>
-          {ticketsQuery.isLoading ? (
-            <p className="text-xs text-slate-500">Loading tickets...</p>
-          ) : recentTickets.length === 0 ? (
-            <p className="text-xs text-slate-500">No support tickets recorded yet.</p>
-          ) : (
-            <ul className="divide-y divide-slate-100">
-              {recentTickets.map((ticket) => (
-                <li key={ticket.id} className="py-2.5 first:pt-0 last:pb-0">
-                  <Link
-                    to={`/tickets/${ticket.id}`}
-                    className="block rounded-md transition-colors hover:bg-slate-50"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="truncate text-xs font-medium text-slate-900">{ticket.title}</p>
-                      <StatusBadge value={ticket.priority} />
-                    </div>
-                    <div className="mt-1 flex items-center justify-between text-[11px] text-slate-500">
-                      <span>{ticket.category}</span>
-                      <StatusBadge value={ticket.status} />
-                    </div>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-slate-900">Recent Backup Activity</h2>
-            <Link to="/backups" className="text-xs font-medium text-indigo-600 hover:underline">
-              All backups
-            </Link>
-          </div>
-          {backupsQuery.isLoading ? (
-            <p className="text-xs text-slate-500">Loading backups...</p>
-          ) : recentBackups.length === 0 ? (
-            <p className="text-xs text-slate-500">No backup records found.</p>
-          ) : (
-            <ul className="divide-y divide-slate-100">
-              {recentBackups.map((backup) => (
-                <li key={backup.id} className="py-2.5 first:pt-0 last:pb-0">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 truncate text-xs font-medium text-slate-900">
-                      <DatabaseBackup className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                      <span className="truncate">{backup.name}</span>
-                    </span>
-                    <StatusBadge value={backup.status} />
-                  </div>
-                  <div className="mt-1 flex items-center justify-between text-[11px] text-slate-500">
-                    <span>
-                      {backup.backup_type} · {formatBytes(backup.file_size)}
-                    </span>
-                    <span>{formatDateTime(backup.created_at)}</span>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-5">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-slate-900">Infrastructure Overview</h2>
-            <Link
-              to="/infrastructure"
+            <a
+              href="/api/docs/"
+              target="_blank"
+              rel="noreferrer"
               className="text-xs font-medium text-indigo-600 hover:underline"
             >
-              All servers
+              Swagger API Docs
+            </a>
+          </div>
+          {charts.events_by_type.length === 0 ? (
+            <EmptyState
+              title="No events recorded"
+              description="POST /api/events/ payloads will appear here by event_type."
+            />
+          ) : (
+            <div className="h-56 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={charts.events_by_type}
+                  margin={{ top: 8, right: 12, left: -16, bottom: 0 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748b' }} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748b' }} />
+                  <Tooltip />
+                  <Bar dataKey="count" fill="#4f46e5" radius={[6, 6, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </SpotlightCard>
+      </section>
+
+      <section className="grid gap-6 lg:grid-cols-2">
+        <SpotlightCard className="p-5">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-slate-900">Registered Applications</h2>
+            <Link to="/applications" className="text-xs font-medium text-indigo-600 hover:underline">
+              All applications
             </Link>
           </div>
-          {serversQuery.isLoading ? (
-            <p className="text-xs text-slate-500">Loading servers...</p>
-          ) : servers.length === 0 ? (
-            <p className="text-xs text-slate-500">No servers registered yet.</p>
+          {applications.length === 0 ? (
+            <p className="text-xs text-slate-500">No applications registered yet.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-100 text-slate-500">
+                    <th className="pb-2 font-medium">Application</th>
+                    <th className="pb-2 font-medium">Key Prefix</th>
+                    <th className="pb-2 font-medium">Status</th>
+                    <th className="pb-2 text-right font-medium">Events</th>
+                    <th className="pb-2 text-right font-medium">Sent</th>
+                    <th className="pb-2 text-right font-medium">Failed</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {applications.map((app) => (
+                    <tr key={app.id} className="hover:bg-slate-50/80">
+                      <td className="py-2.5 pr-2">
+                        <p className="font-medium text-slate-900">{app.name}</p>
+                        <p className="text-[11px] text-slate-500">{app.owner}</p>
+                      </td>
+                      <td className="py-2.5 pr-2 font-mono text-[11px] text-slate-600">
+                        {app.key_prefix}…
+                      </td>
+                      <td className="py-2.5 pr-2">
+                        <StatusBadge value={app.is_active ? 'ACTIVE' : 'INACTIVE'} />
+                      </td>
+                      <td className="py-2.5 text-right tabular-nums text-slate-700">
+                        {app.events_count}
+                      </td>
+                      <td className="py-2.5 text-right tabular-nums text-emerald-700">
+                        {app.sent_count}
+                      </td>
+                      <td className="py-2.5 text-right tabular-nums text-rose-600">
+                        {app.failed_count}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </SpotlightCard>
+
+        <SpotlightCard className="p-5">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-slate-900">Recent Delivery Logs</h2>
+            <Link to="/deliveries" className="text-xs font-medium text-indigo-600 hover:underline">
+              View all logs
+            </Link>
+          </div>
+          {recent_deliveries.length === 0 ? (
+            <p className="text-xs text-slate-500">No delivery records recorded yet.</p>
           ) : (
             <ul className="divide-y divide-slate-100">
-              {servers.map((server) => (
-                <li key={server.id} className="py-2.5 first:pt-0 last:pb-0">
-                  <Link
-                    to={`/infrastructure/${server.id}`}
-                    className="block rounded-md transition-colors hover:bg-slate-50"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="truncate text-xs font-medium text-slate-900">{server.name}</p>
-                      <StatusBadge value={server.status} />
+              {recent_deliveries.slice(0, 8).map((item) => (
+                <li key={item.id} className="py-2.5 first:pt-0 last:pb-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-medium text-slate-900">
+                        {item.recipient_email}
+                      </p>
+                      <p className="truncate text-[11px] text-slate-500">
+                        {item.application_name} · {item.event_type} · {item.subject}
+                      </p>
                     </div>
-                    <div className="mt-1 flex items-center justify-between text-[11px] text-slate-500">
-                      <span>
-                        {server.provider} · {server.region || '—'}
-                      </span>
-                      <span>
-                        {server.cpu_cores} vCPU · {server.memory_gb} GB
-                      </span>
-                    </div>
-                  </Link>
+                    <StatusBadge value={item.status} />
+                  </div>
+                  <div className="mt-1 flex items-center justify-between text-[11px] text-slate-400">
+                    <span className="truncate font-mono">
+                      {item.provider_message_id || item.error_code || `Attempts: ${item.attempt_count}`}
+                    </span>
+                    <span>{formatDateTime(item.sent_at ?? item.created_at)}</span>
+                  </div>
                 </li>
               ))}
             </ul>
           )}
-        </div>
+        </SpotlightCard>
       </section>
     </FadeContent>
   )

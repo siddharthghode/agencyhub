@@ -1,12 +1,13 @@
 /**
  * Token storage strategy:
- * - Access tokens are kept exclusively in JS memory (never localStorage) to minimize XSS exposure.
- * - Refresh tokens are kept in sessionStorage (tab-scoped, cleared when tab closes) so page reloads
- *   can silently rotate a new access token without persisting long-lived credentials in localStorage.
+ * - Access tokens and optional API keys are kept exclusively in JS memory (never localStorage)
+ *   to minimize XSS exposure.
+ * - Refresh tokens are kept in sessionStorage (tab-scoped, cleared when tab closes).
  */
-const REFRESH_TOKEN_KEY = 'agencyhub_refresh_token'
+const REFRESH_TOKEN_KEY = 'cloudnotify_refresh_token'
 
 let inMemoryAccessToken: string | null = null
+let inMemoryApiKey: string | null = null
 
 export const tokenStorage = {
   getAccessToken(): string | null {
@@ -15,6 +16,14 @@ export const tokenStorage = {
 
   setAccessToken(token: string | null): void {
     inMemoryAccessToken = token
+  },
+
+  getApiKey(): string | null {
+    return inMemoryApiKey
+  },
+
+  setApiKey(key: string | null): void {
+    inMemoryApiKey = key
   },
 
   getRefreshToken(): string | null {
@@ -46,6 +55,7 @@ export const tokenStorage = {
 
   clear(): void {
     inMemoryAccessToken = null
+    inMemoryApiKey = null
     this.setRefreshToken(null)
   },
 }

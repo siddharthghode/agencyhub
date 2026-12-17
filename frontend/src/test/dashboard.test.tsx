@@ -2,10 +2,7 @@ import { screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { authApi } from '@/api/auth'
-import { backupsApi } from '@/api/backups'
 import { dashboardApi } from '@/api/dashboard'
-import { infrastructureApi } from '@/api/infrastructure'
-import { ticketsApi } from '@/api/tickets'
 import { DashboardPage } from '@/pages/DashboardPage'
 import { tokenStorage } from '@/utils/tokenStorage'
 
@@ -18,7 +15,7 @@ describe('DashboardPage', () => {
     vi.spyOn(authApi, 'refresh').mockResolvedValue({ access: 'a', refresh: 'r' })
     vi.spyOn(authApi, 'me').mockResolvedValue({
       id: 'u1',
-      email: 'admin@agencyhub.local',
+      email: 'admin@cloudnotify.local',
       first_name: 'Admin',
       last_name: 'User',
       role: 'ADMIN',
@@ -29,133 +26,67 @@ describe('DashboardPage', () => {
     })
   })
 
-  it('renders KPI metrics, charts, and recent activity from backend APIs', async () => {
+  it('renders KPI metrics, applications, and recent delivery logs', async () => {
     vi.spyOn(dashboardApi, 'getMetrics').mockResolvedValue({
       summary: {
-        total_clients: 14,
-        total_websites: 29,
-        active_websites: 24,
-        total_servers: 5,
-        running_servers: 4,
-        open_tickets: 6,
-        critical_tickets: 2,
-        successful_backups: 38,
-        failed_backups: 1,
+        total_applications: 3,
+        active_applications: 3,
+        total_events: 42,
+        pending_events: 2,
+        processing_events: 1,
+        successful_emails: 37,
+        failed_emails: 2,
+        suppressed_emails: 1,
       },
       charts: {
-        tickets_by_status: [{ label: 'OPEN', count: 6 }],
-        tickets_by_priority: [
-          { label: 'CRITICAL', count: 2 },
-          { label: 'HIGH', count: 4 },
+        deliveries_by_status: [
+          { label: 'SENT', count: 37 },
+          { label: 'FAILED', count: 2 },
         ],
-        websites_by_status: [
-          { label: 'ACTIVE', count: 24 },
-          { label: 'MAINTENANCE', count: 5 },
-        ],
-        websites_by_cms: [{ label: 'WORDPRESS', count: 20 }],
-        servers_by_status: [{ label: 'RUNNING', count: 4 }],
-        backups_by_status: [{ label: 'COMPLETED', count: 38 }],
+        events_by_type: [{ label: 'ORDER_SHIPPED', count: 28 }],
       },
-    })
-
-    vi.spyOn(ticketsApi, 'list').mockResolvedValue({
-      count: 1,
-      next: null,
-      previous: null,
-      results: [
+      applications: [
         {
-          id: 't1',
-          title: 'SSL renewal check needed',
-          description: 'Renew cert',
-          category: 'SECURITY',
-          priority: 'CRITICAL',
-          status: 'OPEN',
-          created_by: {
-            id: 'u1',
-            email: 'admin@agencyhub.local',
-            first_name: 'Admin',
-            last_name: 'User',
-            role: 'ADMIN',
-          },
-          assigned_to: null,
-          assigned_to_detail: null,
-          related_client: null,
-          related_client_name: null,
-          related_server: null,
-          related_server_name: null,
+          id: 1,
+          name: 'ShopService',
+          owner: 'shop@example.com',
+          key_prefix: 'cn_live_abc123',
+          is_active: true,
+          rate_limit_per_minute: 60,
+          events_count: 42,
+          sent_count: 37,
+          failed_count: 2,
           created_at: '2026-12-16T10:00:00Z',
-          updated_at: '2026-12-16T10:00:00Z',
-          resolved_at: null,
         },
       ],
-    })
-
-    vi.spyOn(backupsApi, 'list').mockResolvedValue({
-      count: 1,
-      next: null,
-      previous: null,
-      results: [
+      recent_deliveries: [
         {
-          id: 'b1',
-          name: 'prod-pg-nightly',
-          backup_type: 'DATABASE',
-          storage_provider: 'AWS_S3',
-          storage_location: 's3://agencyhub-backups/pg.dump',
-          file_size: 2097152,
-          status: 'COMPLETED',
-          related_website: null,
-          related_website_domain: null,
-          related_server: null,
-          related_server_name: null,
-          started_at: '2026-12-16T02:00:00Z',
-          completed_at: '2026-12-16T02:02:00Z',
-          created_at: '2026-12-16T02:00:00Z',
-        },
-      ],
-    })
-
-    vi.spyOn(infrastructureApi, 'listServers').mockResolvedValue({
-      count: 1,
-      next: null,
-      previous: null,
-      results: [
-        {
-          id: 's1',
-          name: 'ec2-prod-01',
-          provider: 'AWS',
-          environment: 'PRODUCTION',
-          public_ip: '198.51.100.1',
-          private_ip: '10.0.0.1',
-          operating_system: 'Ubuntu 24.04 LTS',
-          instance_type: 't3.small',
-          region: 'us-east-1',
-          status: 'RUNNING',
-          cpu_cores: 2,
-          memory_gb: '2.00',
-          storage_gb: 30,
-          services_count: 4,
-          services: [],
-          created_at: '2026-12-01T00:00:00Z',
-          updated_at: '2026-12-01T00:00:00Z',
+          id: 10,
+          event_id: 101,
+          application_name: 'ShopService',
+          event_type: 'ORDER_SHIPPED',
+          recipient_email: 'customer@example.com',
+          subject: 'Your order has shipped',
+          status: 'SENT',
+          attempt_count: 1,
+          provider_message_id: 'ses-msg-999',
+          error_code: '',
+          sent_at: '2026-12-16T10:01:00Z',
+          created_at: '2026-12-16T10:00:00Z',
         },
       ],
     })
 
     renderWithProviders(<DashboardPage />)
 
-    expect(await screen.findByText('Platform Overview')).toBeInTheDocument()
-    expect(screen.getByText('14')).toBeInTheDocument()
-    expect(screen.getByText('29')).toBeInTheDocument()
-    expect(screen.getByText('SSL renewal check needed')).toBeInTheDocument()
-    expect(screen.getByText('prod-pg-nightly')).toBeInTheDocument()
-    expect(screen.getByText('ec2-prod-01')).toBeInTheDocument()
+    expect(await screen.findByText('Notification Delivery Overview')).toBeInTheDocument()
+    expect(screen.getByText('ShopService')).toBeInTheDocument()
+    expect(screen.getByText('customer@example.com')).toBeInTheDocument()
+    expect(screen.getByText('ses-msg-999')).toBeInTheDocument()
   })
 
   it('displays error state when dashboard request fails', async () => {
     vi.spyOn(dashboardApi, 'getMetrics').mockRejectedValue(new Error('Network offline'))
-    vi.spyOn(ticketsApi, 'list').mockResolvedValue({ count: 0, next: null, previous: null, results: [] })
-    vi.spyOn(backupsApi, 'list').mockResolvedValue({ count: 0, next: null, previous: null, results: [] })
-    vi.spyOn(infrastructureApi, 'listServers').mockResolvedValue({ count: 0, next: null, previous: null, results: [] })
 
     renderWithProviders(<DashboardPage />)
 

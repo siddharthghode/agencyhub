@@ -9,3 +9,6 @@ Pillow==12.3.0
 python-dotenv==1.2.4
 cryptography==46.0.7
 requests==2.34.2
+celery==5.5.3
+redis==5.2.1
+boto3==1.37.38

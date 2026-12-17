@@ -1,4 +1,4 @@
-"""Base Django settings for AgencyHub."""
+"""Base Django settings for CloudNotify."""
 
 import os
 from datetime import timedelta
@@ -41,12 +41,8 @@ THIRD_PARTY_APPS = [
 
 LOCAL_APPS = [
     "apps.accounts",
-    "apps.clients",
-    "apps.websites",
-    "apps.infrastructure",
-    "apps.support",
-    "apps.backups",
-    "apps.wordpress",
+    "apps.applications",
+    "apps.notifications",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -86,14 +82,31 @@ ASGI_APPLICATION = "config.asgi.application"
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.environ.get("POSTGRES_DB", "agencyhub"),
-        "USER": os.environ.get("POSTGRES_USER", "agencyhub_user"),
+        "NAME": os.environ.get("POSTGRES_DB", "cloudnotify"),
+        "USER": os.environ.get("POSTGRES_USER", "cloudnotify_user"),
         "PASSWORD": os.environ.get("POSTGRES_PASSWORD", ""),
         "HOST": os.environ.get("POSTGRES_HOST", "localhost"),
         "PORT": os.environ.get("POSTGRES_PORT", "5432"),
         "CONN_MAX_AGE": 60,
     }
 }
+
+# Cache (Redis in production/Docker, LocMem fallback for isolated local tests)
+REDIS_CACHE_URL = os.environ.get("REDIS_CACHE_URL", "")
+if REDIS_CACHE_URL:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": REDIS_CACHE_URL,
+        }
+    }
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "cloudnotify-local-cache",
+        }
+    }
 
 AUTH_USER_MODEL = "accounts.User"
 
@@ -130,9 +143,14 @@ CORS_ALLOW_CREDENTIALS = True
 # Django REST Framework
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
+        "apps.applications.authentication.ApplicationAPIKeyAuthentication",
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ),
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
+    "DEFAULT_THROTTLE_RATES": {
+        "application_events": os.environ.get("CLOUDNOTIFY_EVENT_RATE_LIMIT", "60/min"),
+        "application_register": os.environ.get("CLOUDNOTIFY_REGISTER_RATE_LIMIT", "30/hour"),
+    },
     "DEFAULT_FILTER_BACKENDS": (
         "django_filters.rest_framework.DjangoFilterBackend",
         "rest_framework.filters.SearchFilter",
@@ -145,7 +163,7 @@ REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ("rest_framework.renderers.JSONRenderer",),
 }
 
-# SimpleJWT
+# SimpleJWT (optional admin/developer dashboard access)
 ACCESS_MINUTES = int(os.environ.get("JWT_ACCESS_TOKEN_LIFETIME_MINUTES", "30"))
 REFRESH_DAYS = int(os.environ.get("JWT_REFRESH_TOKEN_LIFETIME_DAYS", "7"))
 
@@ -161,33 +179,64 @@ SIMPLE_JWT = {
     "USER_ID_CLAIM": "user_id",
 }
 
+# Celery & Redis
+CELERY_BROKER_URL = os.environ.get("CELERY_BROKER_URL", "redis://localhost:6379/0")
+CELERY_RESULT_BACKEND = os.environ.get("CELERY_RESULT_BACKEND", "redis://localhost:6379/1")
+CELERY_ACCEPT_CONTENT = ["json"]
+CELERY_TASK_SERIALIZER = "json"
+CELERY_RESULT_SERIALIZER = "json"
+CELERY_TIMEZONE = TIME_ZONE
+CELERY_TASK_TRACK_STARTED = True
+CELERY_TASK_ACKS_LATE = True
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+
+# Amazon SES & CloudNotify Delivery Settings
+AWS_REGION = os.environ.get("AWS_REGION", "ap-south-1")
+AWS_SES_FROM_EMAIL = os.environ.get("AWS_SES_FROM_EMAIL", "noreply@example.com")
+AWS_SES_CONFIGURATION_SET = os.environ.get("AWS_SES_CONFIGURATION_SET", "")
+CLOUDNOTIFY_PUBLIC_BASE_URL = os.environ.get("CLOUDNOTIFY_PUBLIC_BASE_URL", "").rstrip("/")
+CLOUDNOTIFY_MAX_RETRIES = int(os.environ.get("CLOUDNOTIFY_MAX_RETRIES", "3"))
+CLOUDNOTIFY_RETRY_BASE_SECONDS = int(os.environ.get("CLOUDNOTIFY_RETRY_BASE_SECONDS", "15"))
+CLOUDNOTIFY_HEALTHCHECK_REDIS = os.environ.get("CLOUDNOTIFY_HEALTHCHECK_REDIS", "True").lower() in (
+    "true",
+    "1",
+    "yes",
+)
+
 # OpenAPI / Swagger / ReDoc
 SPECTACULAR_SETTINGS = {
-    "TITLE": "AgencyHub REST API",
+    "TITLE": "CloudNotify REST API",
     "DESCRIPTION": (
-        "Website and IT Infrastructure Management Platform API for managing "
-        "clients, websites, servers, services, support tickets, backup metadata, "
-        "and operational dashboards.\n\n"
+        "Multi-tenant email notification delivery platform backed by Django, Celery, "
+        "Redis, PostgreSQL, and Amazon SES.\n\n"
         "### Authentication\n"
-        "Obtain a JWT access & refresh pair via `POST /api/v1/auth/login/` using "
-        "`email` and `password`. Click **Authorize** and provide `Bearer <access_token>`."
+        "- **Application API Key**: Register an application via `POST /api/applications/register/` "
+        "to obtain a one-time API key, then pass `X-API-Key: <api_key>` (or "
+        "`Authorization: ApiKey <api_key>`).\n"
+        "- **Dashboard JWT (optional)**: Staff users may obtain a JWT via `POST /api/auth/login/`."
     ),
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
-    "SECURITY": [{"jwtAuth": []}],
+    "SECURITY": [{"apiKeyAuth": []}, {"jwtAuth": []}],
     "APPEND_COMPONENTS": {
         "securitySchemes": {
+            "apiKeyAuth": {
+                "type": "apiKey",
+                "in": "header",
+                "name": "X-API-Key",
+            },
             "jwtAuth": {
                 "type": "http",
                 "scheme": "bearer",
                 "bearerFormat": "JWT",
-            }
+            },
         }
     },
 }
 
-# Logging
+# Logging (never log raw secrets or API keys)
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
@@ -207,17 +256,3 @@ LOGGING = {
         "level": os.environ.get("DJANGO_LOG_LEVEL", "INFO"),
     },
 }
-
-# WordPress REST API Integration
-WORDPRESS_ENCRYPTION_KEY = os.environ.get("WORDPRESS_ENCRYPTION_KEY", "")
-WORDPRESS_REQUEST_TIMEOUT = int(os.environ.get("WORDPRESS_REQUEST_TIMEOUT", "10"))
-WORDPRESS_ALLOW_HTTP = os.environ.get("WORDPRESS_ALLOW_HTTP", "False").lower() in (
-    "true",
-    "1",
-    "yes",
-)
-WORDPRESS_ALLOW_LOCAL_URLS = os.environ.get("WORDPRESS_ALLOW_LOCAL_URLS", "False").lower() in (
-    "true",
-    "1",
-    "yes",
-)

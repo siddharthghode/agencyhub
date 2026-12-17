@@ -9,15 +9,14 @@ Usage: $(basename "$0") <command> [args]
 
 Commands:
   build             Build Docker images
-  up                Start core stack (db, backend, frontend, nginx)
-  up-cms            Start core stack + optional WordPress CMS profile
+  up                Start CloudNotify stack (db, redis, backend, celery-worker, frontend, nginx)
   down              Stop containers (preserves persistent volumes)
   ps                Show service status
   logs [service]    Follow logs (all or specific service)
   migrate           Run Django database migrations
   collectstatic     Collect Django static files
   createsuperuser   Create a Django superuser interactively
-  health            Check Compose service health and Nginx/API endpoints
+  health            Check Compose service health, Redis, Nginx, and API endpoints
   restart <service> Restart an individual service
 
 Environment:
@@ -39,11 +38,8 @@ case "$cmd" in
   up)
     dc up -d "$@"
     ;;
-  up-cms)
-    dc --profile cms up -d "$@"
-    ;;
   down)
-    # Never use -v here so persistent PostgreSQL/media volumes remain intact.
+    # Never use -v here so persistent PostgreSQL/Redis volumes remain intact.
     dc down "$@"
     ;;
   ps)
@@ -63,10 +59,12 @@ case "$cmd" in
     ;;
   health)
     dc ps
+    echo "--- Redis Health ---"
+    dc exec redis redis-cli ping
     echo "--- Nginx Health ---"
     dc exec nginx wget -q -O - http://127.0.0.1:8080/nginx-health
     echo "--- Backend Health ---"
-    dc exec backend python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/', timeout=3).read().decode())"
+    dc exec backend python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/api/health/', timeout=3).read().decode())"
     ;;
   restart)
     if [ $# -lt 1 ]; then

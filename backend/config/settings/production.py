@@ -1,4 +1,4 @@
-"""Production settings for AgencyHub."""
+"""Production settings for CloudNotify."""
 
 import os
 
@@ -16,11 +16,6 @@ if not os.environ.get("POSTGRES_PASSWORD"):
 
 if not ALLOWED_HOSTS or ALLOWED_HOSTS == ["*"]:  # noqa: F405
     raise ImproperlyConfigured("DJANGO_ALLOWED_HOSTS must be explicitly configured in production.")
-
-if not WORDPRESS_ENCRYPTION_KEY:  # noqa: F405
-    raise ImproperlyConfigured(
-        "WORDPRESS_ENCRYPTION_KEY environment variable must be set in production."
-    )
 
 # WhiteNoise for serving collected static files (e.g. Swagger assets if served by Django)
 MIDDLEWARE = [

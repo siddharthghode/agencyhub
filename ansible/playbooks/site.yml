@@ -1,12 +1,12 @@
 ---
-- name: Full AgencyHub EC2 configuration, Docker installation, and deployment
+- name: Full CloudNotify EC2 configuration, Docker installation, and deployment
   ansible.builtin.import_playbook: configure_server.yml
 
 - name: Install Docker Engine and Compose
   ansible.builtin.import_playbook: install_docker.yml
 
-- name: Deploy AgencyHub application
-  ansible.builtin.import_playbook: deploy_agencyhub.yml
+- name: Deploy CloudNotify application
+  ansible.builtin.import_playbook: deploy_cloudnotify.yml
 
-- name: Verify AgencyHub deployment
+- name: Verify CloudNotify deployment
   ansible.builtin.import_playbook: verify_deployment.yml

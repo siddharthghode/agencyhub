@@ -5,4 +5,5 @@
 
 vault_django_secret_key: "REPLACE_WITH_STRONG_DJANGO_SECRET_KEY"
 vault_postgres_password: "REPLACE_WITH_STRONG_POSTGRES_PASSWORD"
-vault_wordpress_encryption_key: "REPLACE_WITH_FERNET_BASE64_KEY"
+# Optional override if storing verified SES sender in Vault:
+# vault_aws_ses_from_email: "noreply@yourdomain.com"

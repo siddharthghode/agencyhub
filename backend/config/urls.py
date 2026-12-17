@@ -1,4 +1,4 @@
-"""Root URL configuration for AgencyHub API."""
+"""Root URL configuration for CloudNotify API."""
 
 from django.contrib import admin
 from django.urls import include, path
@@ -8,26 +8,31 @@ from drf_spectacular.views import (
     SpectacularSwaggerView,
 )
 
-from apps.infrastructure.urls import servers_router, services_router
+from apps.notifications.urls import (
+    UnsubscribeView,
+    event_urlpatterns,
+    notification_urlpatterns,
+    suppression_urlpatterns,
+)
 
 from .views import DashboardView, HealthCheckView
 
-api_v1_patterns = [
+api_patterns = [
     path("health/", HealthCheckView.as_view(), name="health-check"),
     path("auth/", include("apps.accounts.urls")),
-    path("clients/", include("apps.clients.urls")),
-    path("websites/", include("apps.websites.urls")),
-    path("servers/", include(servers_router.urls)),
-    path("services/", include(services_router.urls)),
-    path("tickets/", include("apps.support.urls")),
-    path("backups/", include("apps.backups.urls")),
-    path("wordpress/", include("apps.wordpress.urls")),
+    path("applications/", include("apps.applications.urls")),
+    path("events/", include(event_urlpatterns)),
+    path("notifications/", include(notification_urlpatterns)),
+    path("suppressions/", include(suppression_urlpatterns)),
+    path("unsubscribe/", UnsubscribeView.as_view(), name="unsubscribe"),
     path("dashboard/", DashboardView.as_view(), name="dashboard"),
 ]
 
 urlpatterns = [
     path("admin/", admin.site.urls),
-    path("api/v1/", include(api_v1_patterns)),
+    path("api/", include(api_patterns)),
+    # Compatibility health alias
+    path("api/v1/health/", HealthCheckView.as_view(), name="health-check-v1"),
     # OpenAPI Schema, Swagger UI, and ReDoc
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path(

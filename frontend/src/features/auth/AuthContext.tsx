@@ -12,14 +12,18 @@ import { toast } from 'sonner'
 
 import { authApi, type LoginPayload } from '@/api/auth'
 import { setSessionExpiredHandler } from '@/api/client'
-import type { User, UserRole } from '@/types/api'
+import { cloudNotifyApi } from '@/api/notifications'
+import type { Application, User, UserRole } from '@/types/api'
 import { tokenStorage } from '@/utils/tokenStorage'
 
 interface AuthContextValue {
   user: User | null
+  apiKeyApp: Application | null
+  isApiKeyMode: boolean
   isAuthenticated: boolean
   isInitializing: boolean
   login: (payload: LoginPayload) => Promise<User>
+  connectWithApiKey: (apiKey: string) => Promise<Application>
   logout: () => Promise<void>
   refreshUser: () => Promise<User | null>
   hasRole: (...roles: UserRole[]) => boolean
@@ -27,18 +31,19 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
-// Single-flight promise prevents React StrictMode double-mount from rotating the refresh token twice.
 let bootstrapPromise: Promise<User | null> | null = null
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
   const [user, setUser] = useState<User | null>(null)
+  const [apiKeyApp, setApiKeyApp] = useState<Application | null>(null)
   const [isInitializing, setIsInitializing] = useState(true)
 
   const clearSession = useCallback(
     (notify = false) => {
       tokenStorage.clear()
       setUser(null)
+      setApiKeyApp(null)
       queryClient.clear()
       if (notify) {
         toast.error('Your session expired. Please sign in again.')
@@ -89,10 +94,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const login = useCallback(async (payload: LoginPayload) => {
+    tokenStorage.setApiKey(null)
+    setApiKeyApp(null)
     const response = await authApi.login(payload)
     tokenStorage.setTokens(response.access, response.refresh)
     setUser(response.user)
     return response.user
+  }, [])
+
+  const connectWithApiKey = useCallback(async (apiKey: string) => {
+    tokenStorage.clear()
+    setUser(null)
+    tokenStorage.setApiKey(apiKey)
+    try {
+      const res = await cloudNotifyApi.listApplications({ page_size: 1 })
+      const app = res.results[0]
+      if (!app) {
+        throw new Error('No application associated with this API key.')
+      }
+      setApiKeyApp(app)
+      return app
+    } catch (err) {
+      tokenStorage.setApiKey(null)
+      setApiKeyApp(null)
+      throw err
+    }
   }, [])
 
   const logout = useCallback(async () => {
@@ -122,14 +148,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
-      isAuthenticated: Boolean(user),
+      apiKeyApp,
+      isApiKeyMode: Boolean(apiKeyApp),
+      isAuthenticated: Boolean(user) || Boolean(apiKeyApp),
       isInitializing,
       login,
+      connectWithApiKey,
       logout,
       refreshUser,
       hasRole,
     }),
-    [user, isInitializing, login, logout, refreshUser, hasRole],
+    [user, apiKeyApp, isInitializing, login, connectWithApiKey, logout, refreshUser, hasRole],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

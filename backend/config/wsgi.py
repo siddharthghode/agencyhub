@@ -1,4 +1,4 @@
-"""WSGI config for AgencyHub."""
+"""WSGI config for CloudNotify."""
 
 import os
 

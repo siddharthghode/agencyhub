@@ -4,18 +4,11 @@ import { Toaster } from 'sonner'
 
 import { AppShell } from '@/components/layout/AppShell'
 import { AuthProvider } from '@/features/auth/AuthContext'
-import { BackupsPage } from '@/pages/BackupsPage'
-import { ClientDetailPage } from '@/pages/ClientDetailPage'
-import { ClientsPage } from '@/pages/ClientsPage'
+import { ApplicationsPage } from '@/pages/ApplicationsPage'
 import { DashboardPage } from '@/pages/DashboardPage'
-import { InfrastructurePage } from '@/pages/InfrastructurePage'
+import { DeliveriesPage } from '@/pages/DeliveriesPage'
 import { LoginPage } from '@/pages/LoginPage'
-import { ServerDetailPage } from '@/pages/ServerDetailPage'
 import { SettingsPage } from '@/pages/SettingsPage'
-import { TicketDetailPage } from '@/pages/TicketDetailPage'
-import { TicketsPage } from '@/pages/TicketsPage'
-import { WebsiteDetailPage } from '@/pages/WebsiteDetailPage'
-import { WebsitesPage } from '@/pages/WebsitesPage'
 import { ProtectedRoute } from '@/routes/ProtectedRoute'
 
 const defaultQueryClient = new QueryClient({
@@ -36,15 +29,8 @@ export function AppRoutes() {
         <Route element={<AppShell />}>
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/clients" element={<ClientsPage />} />
-          <Route path="/clients/:id" element={<ClientDetailPage />} />
-          <Route path="/websites" element={<WebsitesPage />} />
-          <Route path="/websites/:id" element={<WebsiteDetailPage />} />
-          <Route path="/infrastructure" element={<InfrastructurePage />} />
-          <Route path="/infrastructure/:id" element={<ServerDetailPage />} />
-          <Route path="/tickets" element={<TicketsPage />} />
-          <Route path="/tickets/:id" element={<TicketDetailPage />} />
-          <Route path="/backups" element={<BackupsPage />} />
+          <Route path="/applications" element={<ApplicationsPage />} />
+          <Route path="/deliveries" element={<DeliveriesPage />} />
           <Route path="/settings" element={<SettingsPage />} />
         </Route>
       </Route>

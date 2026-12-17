@@ -1,37 +1,23 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import {
-  Bell,
-  ChevronRight,
-  LogOut,
-  Menu,
-  Search,
-  Settings,
-  User as UserIcon,
-} from 'lucide-react'
+import { Bell, ChevronRight, LogOut, Menu, Settings } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 import { dashboardApi } from '@/api/dashboard'
+import { ShinyText } from '@/components/reactbits/ShinyText'
 import { useAuth } from '@/features/auth/AuthContext'
 
 const ROUTE_TITLES: Record<string, string> = {
   '/dashboard': 'Overview',
-  '/clients': 'Clients',
-  '/websites': 'Websites',
-  '/infrastructure': 'Infrastructure',
-  '/tickets': 'Support Tickets',
-  '/backups': 'Backups',
+  '/applications': 'Applications',
+  '/deliveries': 'Delivery Logs',
   '/settings': 'Settings',
 }
 
 function getBreadcrumbMeta(pathname: string): { title: string; trail: string[] } {
   const base = `/${pathname.split('/')[1] || 'dashboard'}`
-  const baseTitle = ROUTE_TITLES[base] || 'AgencyHub'
-  const parts = pathname.split('/').filter(Boolean)
-  if (parts.length > 1) {
-    return { title: `${baseTitle} Details`, trail: ['AgencyHub', baseTitle, 'Details'] }
-  }
-  return { title: baseTitle, trail: ['AgencyHub', baseTitle] }
+  const baseTitle = ROUTE_TITLES[base] || 'CloudNotify'
+  return { title: baseTitle, trail: ['CloudNotify', baseTitle] }
 }
 
 interface HeaderProps {
@@ -39,10 +25,9 @@ interface HeaderProps {
 }
 
 export function Header({ onOpenMobileMenu }: HeaderProps) {
-  const { user, logout } = useAuth()
+  const { user, apiKeyApp, isAuthenticated, logout } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
-  const [searchTerm, setSearchTerm] = useState('')
   const [profileOpen, setProfileOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
 
@@ -50,34 +35,22 @@ export function Header({ onOpenMobileMenu }: HeaderProps) {
     queryKey: ['dashboard'],
     queryFn: () => dashboardApi.getMetrics(),
     staleTime: 60_000,
-    enabled: Boolean(user),
+    enabled: isAuthenticated,
   })
 
   const { title, trail } = getBreadcrumbMeta(location.pathname)
   const initials = user
-    ? `${user.first_name?.[0] ?? ''}${user.last_name?.[0] ?? ''}`.toUpperCase() || 'AH'
-    : 'AH'
+    ? `${user.first_name?.[0] ?? ''}${user.last_name?.[0] ?? ''}`.toUpperCase() || 'CN'
+    : apiKeyApp
+      ? apiKeyApp.name.slice(0, 2).toUpperCase()
+      : 'CN'
 
   const alerts: string[] = []
-  if (dashboard?.summary.critical_tickets) {
-    alerts.push(`${dashboard.summary.critical_tickets} critical support ticket(s) require attention.`)
+  if (dashboard?.summary.failed_emails) {
+    alerts.push(`${dashboard.summary.failed_emails} email delivery record(s) reported FAILED status.`)
   }
-  if (dashboard?.summary.failed_backups) {
-    alerts.push(`${dashboard.summary.failed_backups} backup record(s) reported FAILED status.`)
-  }
-
-  const handleSearch = (event: FormEvent) => {
-    event.preventDefault()
-    const query = searchTerm.trim()
-    if (!query) return
-    const target = location.pathname.startsWith('/clients')
-      ? '/clients'
-      : location.pathname.startsWith('/websites')
-        ? '/websites'
-        : location.pathname.startsWith('/infrastructure')
-          ? '/infrastructure'
-          : '/tickets'
-    navigate(`${target}?search=${encodeURIComponent(query)}`)
+  if (dashboard?.summary.pending_events) {
+    alerts.push(`${dashboard.summary.pending_events} notification event(s) queued in Redis/Celery.`)
   }
 
   const handleLogout = async () => {
@@ -108,23 +81,14 @@ export function Header({ onOpenMobileMenu }: HeaderProps) {
               </span>
             ))}
           </nav>
-          <p className="truncate text-sm font-semibold text-slate-900">{title}</p>
+          <div className="flex items-center gap-2">
+            <p className="truncate text-sm font-semibold text-slate-900">{title}</p>
+            <ShinyText className="hidden text-[11px] sm:inline-flex">Amazon SES</ShinyText>
+          </div>
         </div>
       </div>
 
       <div className="flex items-center gap-2 sm:gap-3">
-        <form onSubmit={handleSearch} className="relative hidden md:block">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-          <input
-            type="search"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Quick search..."
-            aria-label="Quick search"
-            className="w-52 rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-3 pl-8 text-xs text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none lg:w-64"
-          />
-        </form>
-
         <div className="relative">
           <button
             type="button"
@@ -143,10 +107,10 @@ export function Header({ onOpenMobileMenu }: HeaderProps) {
 
           {notificationsOpen && (
             <div className="absolute right-0 mt-2 w-72 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
-              <p className="text-xs font-semibold text-slate-900">Operational Alerts</p>
+              <p className="text-xs font-semibold text-slate-900">Delivery Queue Alerts</p>
               <div className="mt-2 space-y-2">
                 {alerts.length === 0 ? (
-                  <p className="text-xs text-slate-500">No active critical alerts.</p>
+                  <p className="text-xs text-slate-500">All queued deliveries are healthy.</p>
                 ) : (
                   alerts.map((msg) => (
                     <div
@@ -169,39 +133,37 @@ export function Header({ onOpenMobileMenu }: HeaderProps) {
               setProfileOpen((prev) => !prev)
               setNotificationsOpen(false)
             }}
-            aria-label="User profile menu"
+            aria-label="Account menu"
             className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white py-1 pr-2.5 pl-1.5 hover:bg-slate-50"
           >
             <div className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-600 text-xs font-semibold text-white">
               {initials}
             </div>
             <span className="hidden text-xs font-medium text-slate-700 sm:inline">
-              {user?.first_name} {user?.last_name}
+              {user ? `${user.first_name} ${user.last_name}` : apiKeyApp?.name}
             </span>
           </button>
 
           {profileOpen && (
             <div className="absolute right-0 mt-2 w-56 rounded-xl border border-slate-200 bg-white py-1.5 shadow-lg">
               <div className="border-b border-slate-100 px-3 py-2">
-                <p className="truncate text-xs font-semibold text-slate-900">{user?.email}</p>
-                <p className="text-[11px] text-slate-500">Role: {user?.role}</p>
+                <p className="truncate text-xs font-semibold text-slate-900">
+                  {user ? user.email : apiKeyApp?.owner}
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  {user ? `Role: ${user.role}` : `App Key: ${apiKeyApp?.key_prefix}...`}
+                </p>
               </div>
-              <Link
-                to="/settings"
-                onClick={() => setProfileOpen(false)}
-                className="flex items-center gap-2 px-3 py-2 text-xs text-slate-700 hover:bg-slate-50"
-              >
-                <UserIcon className="h-3.5 w-3.5" />
-                Profile &amp; Settings
-              </Link>
-              <Link
-                to="/settings"
-                onClick={() => setProfileOpen(false)}
-                className="flex items-center gap-2 px-3 py-2 text-xs text-slate-700 hover:bg-slate-50"
-              >
-                <Settings className="h-3.5 w-3.5" />
-                Change Password
-              </Link>
+              {user && (
+                <Link
+                  to="/settings"
+                  onClick={() => setProfileOpen(false)}
+                  className="flex items-center gap-2 px-3 py-2 text-xs text-slate-700 hover:bg-slate-50"
+                >
+                  <Settings className="h-3.5 w-3.5" />
+                  Profile &amp; Settings
+                </Link>
+              )}
               <button
                 type="button"
                 onClick={handleLogout}
