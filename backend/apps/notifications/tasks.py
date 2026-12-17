@@ -11,6 +11,7 @@ from django.utils import timezone
 from apps.applications.models import SuppressedEmail
 
 from .models import Event, EventStatus, Notification, NotificationStatus
+from .realtime import broadcast_delivery_update
 from .services.ses import PermanentEmailError, TransientEmailError, send_email_via_ses
 
 logger = logging.getLogger(__name__)
@@ -86,11 +87,29 @@ def send_notification_email(self, event_id: int) -> dict:
         event.save(update_fields=["status", "updated_at"])
         notification.save(update_fields=["status", "attempt_count", "max_retries", "updated_at"])
 
+        application_id = event.application_id
+        attempt_count = notification.attempt_count
         recipient_email = event.recipient_email
         subject = event.subject
         message = event.message
         app_name = event.application.name
         event_type = event.event_type
+
+    def _emit(delivery_status: str, *, message_id: str = "", error_code: str = "") -> None:
+        broadcast_delivery_update(
+            event_id=event_id,
+            application_id=application_id,
+            application_name=app_name,
+            event_type=event_type,
+            recipient_email=recipient_email,
+            subject=subject,
+            status=delivery_status,
+            attempt_count=attempt_count,
+            provider_message_id=message_id,
+            error_code=error_code,
+        )
+
+    _emit(NotificationStatus.PROCESSING)
 
     try:
         message_id = send_email_via_ses(
@@ -117,6 +136,7 @@ def send_notification_email(self, event_id: int) -> dict:
                 error_message=exc.message[:1000],
                 updated_at=now,
             )
+        _emit(NotificationStatus.FAILED, error_code=exc.code[:100])
         return {"event_id": event_id, "status": NotificationStatus.FAILED, "error_code": exc.code}
     except (TransientEmailError, Exception) as exc:
         err_code = getattr(exc, "code", exc.__class__.__name__)[:100]
@@ -155,6 +175,7 @@ def send_notification_email(self, event_id: int) -> dict:
                 error_message=err_msg,
                 updated_at=now,
             )
+        _emit(NotificationStatus.FAILED, error_code=err_code)
         return {"event_id": event_id, "status": NotificationStatus.FAILED, "error_code": err_code}
 
     with transaction.atomic():
@@ -168,4 +189,5 @@ def send_notification_email(self, event_id: int) -> dict:
             error_message="",
             updated_at=now,
         )
+    _emit(NotificationStatus.SENT, message_id=message_id[:255])
     return {"event_id": event_id, "status": NotificationStatus.SENT, "message_id": message_id}

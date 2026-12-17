@@ -21,11 +21,13 @@
 ```mermaid
 flowchart LR
     Client["External App / Developer"] -->|"HTTPS/HTTP (X-API-Key / JWT)"| Nginx["Nginx Reverse Proxy (:80 -> :8080)"]
-    Nginx -->|"/api/*, /admin/*"| Backend["Django + DRF + Gunicorn (:8000)"]
+    Nginx -->|"/api/*, /admin/*"| Backend["Django + DRF + Daphne ASGI (:8000)"]
+    Nginx -->|"/ws/notifications/"| Backend
     Nginx -->|"/*"| Frontend["React Bits Developer Dashboard (:8080)"]
     Backend -->|"SQL"| Postgres[("PostgreSQL 16 (Internal)")]
-    Backend -->|"Queue / Cache / Throttle"| Redis[("Redis 7 (Internal)")]
+    Backend -->|"Queue / Cache / PubSub"| Redis[("Redis 7 (Internal)")]
     Redis -->|"Consume Tasks"| Celery["Celery Worker"]
+    Celery -->|"Pub/Sub Status"| Redis
     Celery -->|"Update Status"| Postgres
     Celery -->|"IAM Role (IMDSv2 hop=2)"| SES["Amazon SESv2 (ap-south-1)"]
     SES -->|"Email"| Inbox["Recipient Inbox"]
@@ -37,8 +39,8 @@ flowchart LR
 
 | Layer | Technology |
 | --- | --- |
-| **Backend API** | Python 3.12, Django 5.2, Django REST Framework, `drf-spectacular` (Swagger/ReDoc) |
-| **Async Queue & Broker** | Celery 5.5, Redis 7 |
+| **Backend API & WS** | Python 3.12, Django 5.2, DRF, Django Channels 4.2, Daphne ASGI, `drf-spectacular` |
+| **Async Queue & Pub/Sub** | Celery 5.5, Redis 7 (`channels-redis`) |
 | **Database** | PostgreSQL 16 (`psycopg`) |
 | **Email Provider** | Amazon SES (`boto3` `sesv2` via EC2 IAM role) |
 | **Developer Dashboard** | React 19, Vite, TypeScript, Tailwind CSS, React Bits |
@@ -125,6 +127,7 @@ Interactive OpenAPI / Swagger UI is served at **`/api/docs/`** (ReDoc at `/api/r
 | `GET /api/suppressions/` | `X-API-Key` / Admin JWT | List or add suppressed addresses |
 | `GET /api/dashboard/` | `X-API-Key` / Admin JWT | Dashboard metrics and recent deliveries |
 | `GET /api/health/` | Public | PostgreSQL + Redis readiness probe |
+| `WS /ws/notifications/` | `?token=<jwt>` / `?api_key=<key>` | Real-time `delivery.update` stream via Redis Pub/Sub |
 
 ### Example Event Request & Response
 ```bash

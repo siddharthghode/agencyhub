@@ -1,13 +1,14 @@
-# AgencyHub Backend
+# CloudNotify Backend
 
-Django 5.2 LTS + Django REST Framework backend for **AgencyHub**, backed by PostgreSQL and authenticated via SimpleJWT.
+Django 5.2 LTS + Django REST Framework + Django Channels (Daphne ASGI) + Celery + Redis backend for **CloudNotify**, backed by PostgreSQL and Amazon SESv2.
 
 ---
 
 ## Requirements
 
 - Python 3.12+
-- PostgreSQL 15+
+- PostgreSQL 16+
+- Redis 7+ (for Celery broker, rate-limiting cache, and Channels Pub/Sub in production)
 
 ---
 
@@ -28,16 +29,7 @@ pip install --upgrade pip
 pip install -r requirements/development.txt
 ```
 
-### 3. Configure PostgreSQL
-
-Create a PostgreSQL role and database (grant `CREATEDB` so `pytest-django` can create a test database):
-
-```sql
-CREATE USER agencyhub_user WITH PASSWORD 'your-strong-db-password' CREATEDB;
-CREATE DATABASE agencyhub OWNER agencyhub_user;
-```
-
-### 4. Configure Environment Variables
+### 3. Configure Environment Variables
 
 Copy `.env.example` to `.env` (never commit `.env`):
 
@@ -45,78 +37,44 @@ Copy `.env.example` to `.env` (never commit `.env`):
 cp .env.example .env
 ```
 
-Update `DJANGO_SECRET_KEY` and `POSTGRES_PASSWORD` in `.env`.
+Update `DJANGO_SECRET_KEY`, `POSTGRES_*`, and `AWS_SES_FROM_EMAIL` in `.env`.
 
-### 5. Run Migrations & Create Superuser
+### 4. Run Migrations & Start ASGI Server
 
 ```bash
 python manage.py migrate
 python manage.py createsuperuser
+daphne -b 0.0.0.0 -p 8000 config.asgi:application
 ```
 
-### 6. Start Development Server
+And in a separate terminal (with Redis running):
 
 ```bash
-python manage.py runserver
+celery -A config worker --loglevel=INFO
 ```
 
 ---
 
 ## Testing & Linting
 
-### Run Pytest Suite (with Coverage against PostgreSQL)
-
 ```bash
 pytest --cov=apps --cov=common --cov=config --cov-report=term-missing
-```
-
-### Run Ruff Linting & Formatting Check
-
-```bash
 ruff check .
 ruff format --check .
 ```
 
 ---
 
-## API Documentation
+## API & WebSocket Endpoints
 
-When the server is running:
-- **OpenAPI Schema (YAML/JSON):** `http://localhost:8000/api/schema/`
-- **Swagger UI:** `http://localhost:8000/api/docs/`
-- **ReDoc:** `http://localhost:8000/api/redoc/`
-
----
-
-## Key Endpoint Groups (`/api/v1/`)
-
-- `POST /api/v1/auth/login/` — Obtain JWT access & refresh tokens (`email`, `password`)
-- `POST /api/v1/auth/refresh/` — Refresh JWT access token
-- `POST /api/v1/auth/logout/` — Blacklist refresh token
-- `GET, PATCH /api/v1/auth/me/` — Current user profile
-- `POST /api/v1/auth/change-password/` — Update current user password
-- `/api/v1/auth/users/` — Admin-only staff user management (`activate`, `deactivate`)
-- `/api/v1/auth/staff/` — Active staff directory for `ADMIN` and `MANAGER` ticket assignment
-- `/api/v1/clients/` — Client CRUD & `archive`
-- `/api/v1/websites/` — Website CRUD, domain validation & SSL/domain expiry tracking
-- `/api/v1/wordpress/sites/` — WordPress REST API connections (`verify`, `disconnect`, `posts`, `pages`, `categories`)
-- `/api/v1/servers/` & `/api/v1/services/` — Infrastructure metadata
-- `/api/v1/tickets/` — Support ticket lifecycle (`assign`, `update-status`, `update-priority`, `history`)
-- `/api/v1/backups/` — Backup metadata management
-- `GET /api/v1/dashboard/` — Aggregated dashboard KPIs & chart series
-- `GET /api/v1/health/` — Liveness & PostgreSQL readiness probe
-
----
-
-## WordPress Integration Security
-
-WordPress Application Passwords are encrypted at rest with Fernet (`cryptography`).
-Generate a key for `.env` (`WORDPRESS_ENCRYPTION_KEY`):
-
-```bash
-python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
-```
-
-- `DEBUG=False` requires `WORDPRESS_ENCRYPTION_KEY` to be explicitly configured.
-- Remote connections require `HTTPS` and validate against private/loopback/metadata IP ranges (SSRF protection).
-- Credentials are never returned by API serializers or written to logs.
+- **OpenAPI Schema:** `/api/schema/`
+- **Swagger UI:** `/api/docs/`
+- **ReDoc:** `/api/redoc/`
+- `POST /api/applications/register/` — Register application and receive one-time API key
+- `GET /api/applications/` & `GET /api/applications/<id>/` — Tenant-isolated application metadata
+- `POST /api/events/` & `GET /api/events/` & `GET /api/events/<id>/` — Queue and inspect notification events
+- `GET /api/notifications/` & `GET /api/notifications/<id>/` — Inspect email delivery records
+- `GET / POST /api/unsubscribe/` & `GET / POST /api/suppressions/` — Suppression & opt-out management
+- `GET /api/dashboard/` — Developer Console metrics and recent delivery logs
+- `GET /api/health/` — PostgreSQL & Redis readiness probe
+- `WS /ws/notifications/?token=<jwt>` or `?api_key=<key>` — Live `delivery.update` WebSocket stream

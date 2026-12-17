@@ -1,94 +1,53 @@
-# AgencyHub Frontend
+# CloudNotify Frontend
 
-React + Vite + TypeScript + Tailwind CSS SaaS frontend for **AgencyHub**, connected to the Django REST Framework API (`/api/v1/`).
+Minimal React 19 + Vite + TypeScript + Tailwind CSS Developer Console for **CloudNotify**, powered by React Bits UI components (`BlurText`, `ShinyText`, `SpotlightCard`, `CountUp`, `FadeContent`) and live WebSocket delivery updates.
 
 ---
 
 ## Tech Stack
 
 - **Framework:** React 19 + Vite + TypeScript
-- **Styling:** Tailwind CSS v4 + React Bits-inspired minimal UI primitives (`SpotlightCard`, `CountUp`, `FadeContent`)
+- **Styling:** Tailwind CSS v4 + React Bits components
 - **Routing:** React Router v7
-- **Server State & HTTP:** TanStack Query v5 + Axios (centralized request/response interceptors)
+- **Server State & Realtime:** TanStack Query v5 + Axios + native WebSocket hook (`useNotificationSocket`)
 - **Forms & Validation:** React Hook Form + Zod
-- **Charts & Icons:** Recharts + Lucide React
-- **Notifications:** Sonner
+- **Charts, Icons & Toasts:** Recharts + Lucide React + Sonner
 - **Testing:** Vitest + React Testing Library
 
 ---
 
 ## Local Setup
 
-### 1. Install Dependencies
-
 ```bash
 cd frontend
 npm install
-```
-
-### 2. Configure Environment
-
-Copy `.env.example` to `.env` (never commit `.env`):
-
-```bash
 cp .env.example .env
-```
-
-Default API URL:
-
-```env
-VITE_API_BASE_URL=http://localhost:8000/api/v1
-```
-
-### 3. Start Development Server
-
-```bash
 npm run dev
 ```
 
-Runs on `http://localhost:5173`. Ensure the Django backend is running on `http://localhost:8000` with `CORS_ALLOWED_ORIGINS` allowing `http://localhost:5173`.
+Default API URL in `.env.example`:
+
+```env
+VITE_API_BASE_URL=http://localhost:8000/api
+```
 
 ---
 
 ## Build, Lint & Test Commands
 
 ```bash
-# Run unit & integration tests (Vitest + React Testing Library)
 npm test
-
-# Lint TypeScript/React code
 npm run lint
-
-# Type-check & build production bundle into dist/
 npm run build
 ```
 
 ---
 
-## API Integration & Authentication Architecture
+## Authentication & Live WebSockets
 
-- **Centralized Axios Client (`src/api/client.ts`):**
-  - Attaches `Authorization: Bearer <access>` on outgoing requests.
-  - Handles `401 Unauthorized` responses via a single-flight `refreshPromise` mutex calling `POST /api/v1/auth/refresh/` with `_retry` guard to prevent infinite refresh loops.
-  - Clears session state and redirects to `/login` if refresh fails.
-- **Token Storage Tradeoffs (`src/utils/tokenStorage.ts`):**
-  - Because the Phase 2 Django SimpleJWT backend returns tokens in JSON response bodies (rather than `HttpOnly` cookies), the **access token is kept exclusively in JavaScript memory** (never `localStorage`) and the **refresh token is kept in tab-scoped `sessionStorage`** so page reloads can silently rotate tokens while minimizing persistence compared to `localStorage`.
-  - **Recommended Future Hardening:** Move refresh tokens to `HttpOnly; Secure; SameSite=Lax` cookies on the Django backend in production.
-- **DRF Pagination & Errors:**
-  - List hooks handle `{ count, next, previous, results }` envelopes cleanly.
-  - `getApiErrorMessage()` parses the backend's `{ error: { code, message, details } }` envelope.
-
----
-
-## WordPress CMS Integration
-
-Website detail pages (`/websites/:id`) for WordPress websites include a live integration panel (`src/components/wordpress/WordPressIntegrationPanel.tsx`) backed by `/api/v1/wordpress/sites/`:
-- **Role-Aware Controls:** `ADMIN` and `MANAGER` can connect, verify, disconnect, and create/edit/publish posts; `DEVELOPER` has read-only access to connection status, posts, pages, and categories; `SUPPORT` has no access.
-- **Credential Hygiene:** Application Passwords are submitted once over the API to be encrypted on the Django server, cleared immediately from form state, and never stored in `localStorage`, `sessionStorage`, or React query caches.
-
----
-
-## Known Limitations
-
-1. **Metadata-Only Views:** Infrastructure (`/infrastructure`) and Backups (`/backups`) display tracked database metadata only—no live EC2 start/stop or S3 upload/restore actions are exposed yet.
-2. **JWT Storage Tradeoff:** Refresh tokens reside in `sessionStorage` until the backend transitions to `HttpOnly` cookie refresh endpoints.
+- **Two Console Modes (`src/features/auth/AuthContext.tsx`):**
+  1. **Admin JWT:** Signs in via `POST /api/auth/login/` (access token in JS memory, refresh token in tab-scoped `sessionStorage`).
+  2. **App API Key Mode:** Connects with an application `X-API-Key` (kept strictly in JS memory) for tenant-isolated metrics and delivery logs.
+- **Live WebSocket Stream (`src/hooks/useNotificationSocket.ts`):**
+  - Connects to `/ws/notifications/?token=...` or `?api_key=...`.
+  - Automatically invalidates dashboard, delivery, and application queries and shows live `sonner` toasts on `SENT`, `FAILED`, and `SUPPRESSED` updates.

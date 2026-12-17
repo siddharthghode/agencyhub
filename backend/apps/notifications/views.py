@@ -15,6 +15,7 @@ from apps.applications.serializers import SuppressedEmailSerializer
 from apps.applications.throttling import ApplicationEventThrottle
 
 from .models import Event, Notification
+from .realtime import broadcast_delivery_update
 from .serializers import (
     EventCreateResponseSerializer,
     EventCreateSerializer,
@@ -136,7 +137,20 @@ class EventListCreateView(generics.ListCreateAPIView):
                     recipient_email=data["recipient_email"],
                     max_retries=max_retries,
                 )
-                transaction.on_commit(lambda eid=event.id: send_notification_email.delay(eid))
+
+                def _after_commit(ev=event, app=application):
+                    broadcast_delivery_update(
+                        event_id=ev.id,
+                        application_id=app.id,
+                        application_name=app.name,
+                        event_type=ev.event_type,
+                        recipient_email=ev.recipient_email,
+                        subject=ev.subject,
+                        status=ev.status,
+                    )
+                    send_notification_email.delay(ev.id)
+
+                transaction.on_commit(_after_commit)
         except IntegrityError:
             # Handle race condition when two identical Idempotency-Key requests arrive concurrently.
             existing = Event.objects.get(

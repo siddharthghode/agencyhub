@@ -6,6 +6,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { dashboardApi } from '@/api/dashboard'
 import { ShinyText } from '@/components/reactbits/ShinyText'
 import { useAuth } from '@/features/auth/AuthContext'
+import type { WsConnectionState } from '@/hooks/useNotificationSocket'
 
 const ROUTE_TITLES: Record<string, string> = {
   '/dashboard': 'Overview',
@@ -22,9 +23,10 @@ function getBreadcrumbMeta(pathname: string): { title: string; trail: string[] }
 
 interface HeaderProps {
   onOpenMobileMenu: () => void
+  wsStatus?: WsConnectionState
 }
 
-export function Header({ onOpenMobileMenu }: HeaderProps) {
+export function Header({ onOpenMobileMenu, wsStatus = 'disconnected' }: HeaderProps) {
   const { user, apiKeyApp, isAuthenticated, logout } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
@@ -89,6 +91,28 @@ export function Header({ onOpenMobileMenu }: HeaderProps) {
       </div>
 
       <div className="flex items-center gap-2 sm:gap-3">
+        <span
+          title={`WebSocket status: ${wsStatus}`}
+          className={`hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium sm:inline-flex ${
+            wsStatus === 'connected'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+              : wsStatus === 'connecting'
+                ? 'border-amber-200 bg-amber-50 text-amber-700'
+                : 'border-slate-200 bg-slate-50 text-slate-500'
+          }`}
+        >
+          <span
+            className={`h-1.5 w-1.5 rounded-full ${
+              wsStatus === 'connected'
+                ? 'animate-pulse bg-emerald-500'
+                : wsStatus === 'connecting'
+                  ? 'bg-amber-500'
+                  : 'bg-slate-400'
+            }`}
+          />
+          {wsStatus === 'connected' ? 'Live WS' : wsStatus === 'connecting' ? 'WS Connecting' : 'WS Offline'}
+        </span>
+
         <div className="relative">
           <button
             type="button"

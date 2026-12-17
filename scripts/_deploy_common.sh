@@ -101,6 +101,17 @@ verify_stack_health() {
   echo "${api_health}" | grep -q '"redis":"connected"' || die "Redis connectivity check failed: ${api_health}"
 
   dc exec -T nginx wget -q -O /dev/null http://127.0.0.1:8080/ || die "Frontend HTTP check failed."
+
+  local ws_status
+  ws_status="$(dc exec -T backend python -c "import urllib.request, urllib.error
+try:
+    urllib.request.urlopen('http://127.0.0.1:8000/ws/notifications/', timeout=5)
+    print(200)
+except urllib.error.HTTPError as e:
+    print(e.code)
+")"
+  [ "${ws_status}" != "404" ] && [ "${ws_status}" != "502" ] || die "ASGI WebSocket route check failed: status=${ws_status}"
+
   log "Health verification passed: ${api_health}"
 }
 

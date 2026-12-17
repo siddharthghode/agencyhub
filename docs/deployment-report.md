@@ -25,10 +25,10 @@
 | Check | Result | Scope / Notes |
 | --- | --- | --- |
 | Backend `manage.py check` | **PASS** | 0 issues |
-| Backend `ruff check .` & `ruff format --check .` | **PASS** | 50 files formatted & lint-clean |
-| Backend `pytest` (`postgres:16-alpine`) | **PASS (15/15)** | 80% coverage; mocked boto3 SESv2 client |
-| Frontend `eslint`, `vitest`, `tsc -b && vite build` | **PASS (6/6 tests)** | React Bits UI (`BlurText`, `ShinyText`, `SpotlightCard`, `CountUp`, `FadeContent`) |
-| Docker Compose full-stack local E2E (`cn-localtest`) | **PASS** | All 6 containers (`db`, `redis`, `backend`, `celery-worker`, `frontend`, `nginx`) `healthy`; `/api/health/` DB+Redis connected; registration, key isolation, idempotency, and Redis→Celery task pickup verified |
+| Backend `ruff check .` & `ruff format --check .` | **PASS** | 53 files formatted & lint-clean |
+| Backend `pytest` (`postgres:16-alpine` + `redis:7-alpine`) | **PASS (16/16)** | 80% coverage; mocked boto3 SESv2 client; includes `RedisChannelLayer` WebSocket auth & isolation tests |
+| Frontend `eslint`, `vitest`, `tsc -b && vite build` | **PASS (6/6 tests)** | React Bits UI (`BlurText`, `ShinyText`, `SpotlightCard`, `CountUp`, `FadeContent`) + live WS hook |
+| Docker Compose full-stack local E2E (`cn-localtest`) | **PASS** | All 6 containers (`db`, `redis`, `backend` Daphne ASGI, `celery-worker`, `frontend`, `nginx`) `healthy`; `/api/health/` DB+Redis connected; registration, key isolation, rate limit `429`, idempotency, Postgres restart persistence, and live `ws://.../ws/notifications/` (`PENDING` → `PROCESSING` → `FAILED`) frames verified |
 
 ### Remote EC2 & Pipeline Status (Pending Manual Git Push)
 | Item | Current Observed Status | Action Required |

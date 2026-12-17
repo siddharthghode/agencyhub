@@ -3,13 +3,18 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
+from asgiref.sync import async_to_sync
 from botocore.exceptions import ClientError
 from celery.exceptions import Retry
+from channels.testing import WebsocketCommunicator
 from django.core.cache import cache
 from django.urls import reverse
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.applications.models import Application, SuppressedEmail, hash_api_key
+from apps.notifications.consumers import NotificationStreamConsumer
 from apps.notifications.models import Event, EventStatus, Notification, NotificationStatus
+from apps.notifications.realtime import broadcast_delivery_update
 from apps.notifications.services.ses import create_unsubscribe_token
 from apps.notifications.tasks import send_notification_email
 from tests.factories import create_application_with_key
@@ -384,3 +389,76 @@ def test_health_endpoint_and_dashboard(api_client, admin_client):
     assert dash_res.status_code == 200
     assert dash_res.data["summary"]["total_applications"] == 1
     assert dash_res.data["summary"]["total_events"] == 1
+
+
+def test_websocket_auth_isolation_and_live_delivery_updates(admin_user):
+    app_a, key_a = create_application_with_key(name="WsAppA")
+    app_b, key_b = create_application_with_key(name="WsAppB")
+    admin_token = str(RefreshToken.for_user(admin_user).access_token)
+
+    async def _exercise():
+        # 1. Unauthenticated rejected
+        anon_comm = WebsocketCommunicator(
+            NotificationStreamConsumer.as_asgi(),
+            "/ws/notifications/",
+        )
+        connected, _ = await anon_comm.connect()
+        assert connected is False
+
+        # 2. Tenant A & Tenant B connect with API keys
+        comm_a = WebsocketCommunicator(
+            NotificationStreamConsumer.as_asgi(),
+            f"/ws/notifications/?api_key={key_a}",
+        )
+        comm_b = WebsocketCommunicator(
+            NotificationStreamConsumer.as_asgi(),
+            f"/ws/notifications/?api_key={key_b}",
+        )
+        comm_admin = WebsocketCommunicator(
+            NotificationStreamConsumer.as_asgi(),
+            f"/ws/notifications/?token={admin_token}",
+        )
+
+        ok_a, _ = await comm_a.connect()
+        ok_b, _ = await comm_b.connect()
+        ok_admin, _ = await comm_admin.connect()
+        assert ok_a and ok_b and ok_admin
+
+        ready_a = await comm_a.receive_json_from()
+        ready_b = await comm_b.receive_json_from()
+        ready_admin = await comm_admin.receive_json_from()
+        assert ready_a == {"type": "connection.ready", "scope": f"application:{app_a.id}"}
+        assert ready_b == {"type": "connection.ready", "scope": f"application:{app_b.id}"}
+        assert ready_admin == {"type": "connection.ready", "scope": "admin"}
+
+        # 3. Ping / Pong check
+        await comm_a.send_json_to({"action": "ping"})
+        assert await comm_a.receive_json_from() == {"type": "pong"}
+
+        # 4. Broadcast delivery update for App A -> App A & Admin receive, App B does NOT
+        from asgiref.sync import sync_to_async
+
+        await sync_to_async(broadcast_delivery_update)(
+            event_id=999,
+            application_id=app_a.id,
+            application_name=app_a.name,
+            event_type="ORDER_SHIPPED",
+            recipient_email="buyer@example.com",
+            subject="Shipped",
+            status="SENT",
+            attempt_count=1,
+            provider_message_id="ses-ws-001",
+        )
+
+        msg_a = await comm_a.receive_json_from()
+        msg_admin = await comm_admin.receive_json_from()
+        assert msg_a["event_id"] == 999
+        assert msg_a["status"] == "SENT"
+        assert msg_admin["event_id"] == 999
+        assert await comm_b.receive_nothing(timeout=0.2) is True
+
+        await comm_a.disconnect()
+        await comm_b.disconnect()
+        await comm_admin.disconnect()
+
+    async_to_sync(_exercise)()

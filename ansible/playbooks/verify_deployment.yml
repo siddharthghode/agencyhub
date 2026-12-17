@@ -81,6 +81,17 @@
           - verify_api_health.json.database == 'connected'
           - verify_api_health.json.redis == 'connected'
 
+    - name: Verify ASGI WebSocket route responds cleanly (rejects unauthenticated upgrade)
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ nginx_http_port }}/ws/notifications/"
+        headers:
+          Upgrade: websocket
+          Connection: Upgrade
+          Sec-WebSocket-Key: "dGhlIHNhbXBsZSBub25jZQ=="
+          Sec-WebSocket-Version: "13"
+        status_code: [403, 400]
+      register: verify_ws_route
+
     - name: Verify EC2 IAM instance profile identity via AWS STS
       ansible.builtin.command: aws sts get-caller-identity --output json
       changed_when: false

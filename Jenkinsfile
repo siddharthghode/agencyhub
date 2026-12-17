@@ -110,6 +110,8 @@ POSTGRES_HOST=${env.CI_DB_CONTAINER}
 POSTGRES_PORT=5432
 CELERY_BROKER_URL=redis://${env.CI_REDIS_CONTAINER}:6379/0
 CELERY_RESULT_BACKEND=redis://${env.CI_REDIS_CONTAINER}:6379/1
+REDIS_CACHE_URL=redis://${env.CI_REDIS_CONTAINER}:6379/2
+CHANNEL_REDIS_URL=redis://${env.CI_REDIS_CONTAINER}:6379/3
 EOF
                     docker run -d --name "${env.CI_DB_CONTAINER}" \\
                         --network "${env.CI_NET}" \\

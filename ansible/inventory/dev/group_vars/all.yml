@@ -19,14 +19,12 @@ s3_backup_bucket: "agencyhub-prod-backups-493980122088"
 aws_ses_from_email: "noreply@example.com"
 aws_ses_configuration_set: ""
 
-# Web / Nginx / Django / Celery production settings
+# Web / Nginx / Django / ASGI / Celery production settings
 app_domain: ""
 nginx_http_port: 80
 django_debug: false
 django_tls_enabled: false
 django_secure_ssl_redirect: false
-gunicorn_workers: 2
-gunicorn_threads: 2
 celery_concurrency: 2
 cloudnotify_max_retries: 3
 cloudnotify_retry_base_seconds: 15
