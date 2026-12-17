@@ -151,14 +151,20 @@ verify_stack_health() {
   echo "${api_health}" | grep -q '"redis":"connected"' || die "Redis connectivity check failed: ${api_health}"
 
   local ws_status
-  ws_status="$(dc exec -T backend python -c "import urllib.request, urllib.error
-try:
-    urllib.request.urlopen('http://127.0.0.1:8000/ws/notifications/', timeout=5)
-    print(200)
-except urllib.error.HTTPError as e:
-    print(e.code)
+  ws_status="$(dc exec -T backend python -c "import socket
+with socket.create_connection(('127.0.0.1', 8000), timeout=5) as sock:
+    sock.sendall(
+        b'GET /ws/notifications/ HTTP/1.1\r\n'
+        b'Host: 127.0.0.1:8000\r\n'
+        b'Upgrade: websocket\r\n'
+        b'Connection: Upgrade\r\n'
+        b'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n'
+        b'Sec-WebSocket-Version: 13\r\n\r\n'
+    )
+    line = sock.recv(256).decode('ascii', errors='replace').splitlines()[0]
+print(line.split()[1])
 ")"
-  [ "${ws_status}" != "404" ] && [ "${ws_status}" != "502" ] || die "ASGI WebSocket route check failed: status=${ws_status}"
+  [ "${ws_status}" = "101" ] || [ "${ws_status}" = "403" ] || die "ASGI WebSocket route check failed: status=${ws_status}"
 
   log "Health verification passed (${proxy_svc}): ${api_health}"
 }
